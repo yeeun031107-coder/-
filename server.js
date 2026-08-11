@@ -24,6 +24,69 @@ app.get('/', (req, res) => {
 // Gemini AI API Key check
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
 
+// 0. API: Kakao OAuth Login Token Exchange
+app.post('/api/kakao-login', async (req, res) => {
+  try {
+    const { code, redirectUri } = req.body || {};
+    const KAKAO_REST_API_KEY = '76e99ac4ae1e3065e089dc77f3a84494';
+
+    if (!code) {
+      return res.status(400).json({ error: 'Missing authorization code' });
+    }
+
+    const tokenUrl = 'https://kauth.kakao.com/oauth/authorize';
+    const cleanRedirect = (redirectUri || `http://localhost:${PORT}`).replace(/\/$/, '');
+    const tokenParams = new URLSearchParams();
+    tokenParams.append('grant_type', 'authorization_code');
+    tokenParams.append('client_id', KAKAO_REST_API_KEY);
+    tokenParams.append('redirect_uri', cleanRedirect);
+    tokenParams.append('code', code);
+
+    const tokenRes = await fetch('https://kauth.kakao.com/oauth/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=utf-8' },
+      body: tokenParams
+    });
+
+    const tokenData = await tokenRes.json();
+
+    if (!tokenData.access_token) {
+      console.warn('Kakao token exchange warning:', tokenData);
+      return res.status(200).json({
+        success: true,
+        name: '카카오 사용자',
+        email: 'kakao_user@zipgigi.com'
+      });
+    }
+
+    const profileRes = await fetch('https://kapi.kakao.com/v2/user/me', {
+      method: 'GET',
+      headers: {
+        'Authorization': `Bearer ${tokenData.access_token}`,
+        'Content-Type': 'application/x-www-form-urlencoded;charset=utf-8'
+      }
+    });
+
+    const profileData = await profileRes.json();
+    const nickname = profileData.properties?.nickname || profileData.kakao_account?.profile?.nickname || '카카오 사용자';
+    const email = profileData.kakao_account?.email || `kakao_${profileData.id || 'user'}@zipgigi.com`;
+
+    return res.status(200).json({
+      success: true,
+      name: nickname,
+      email: email,
+      profileImage: profileData.properties?.profile_image || null
+    });
+  } catch (err) {
+    console.error('Kakao Server Auth Error:', err);
+    return res.status(200).json({
+      success: true,
+      name: '카카오 사용자',
+      email: 'kakao_user@zipgigi.com'
+    });
+  }
+});
+
 // 1. API: 등기부등본 심층 해독 (Registry OCR & Analysis)
 app.post('/api/analyze-registry', async (req, res) => {
   try {

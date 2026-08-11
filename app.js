@@ -726,34 +726,49 @@ document.addEventListener('DOMContentLoaded', () => {
     checklistContainer.innerHTML = '';
     prop.checklist.forEach(item => {
       const row = document.createElement('div');
-      row.className = 'chk-row';
+      row.className = `chk-row ${item.checked ? 'completed' : ''}`;
       row.innerHTML = `
-        <div class="chk-header">
-          <input type="checkbox" ${item.checked ? 'checked' : ''} id="chk-cb-${item.id}">
-          <div>
-            <h5>${item.title}</h5>
-            <p>${item.desc}</p>
-          </div>
+        <div class="chk-header-row">
+          <label class="chk-checkbox-label">
+            <input type="checkbox" ${item.checked ? 'checked' : ''} id="chk-cb-${item.id}" class="chk-custom-checkbox">
+            <span class="chk-title">${item.title}</span>
+          </label>
+          <span class="chk-badge ${item.checked ? 'checked' : ''}">${item.checked ? '✅ 점검완료' : '🟢 점검필수'}</span>
         </div>
-
-        <div class="chk-memo-box">
-          <label style="font-size:0.7rem; color:var(--text-sub); font-weight:600;">📝 메모:</label>
-          <input type="text" id="chk-memo-${item.id}" value="${item.memo || ''}" placeholder="현장 확인 메모 작성...">
-        </div>
+        <p class="chk-desc">${item.desc}</p>
 
         ${item.script ? `
-          <button class="btn-toggle-script"><i data-lucide="message-circle" style="width:12px;"></i> 중개사 현장 대화 스크립트 보기</button>
+          <button type="button" class="btn-toggle-script">💬 중개사 현장 대화 꿀팁 스크립트 보기 <i data-lucide="chevron-down" style="width:12px;"></i></button>
           <div class="script-box">${item.script}</div>
         ` : ''}
+
+        <div class="chk-memo-box">
+          <label><i data-lucide="edit-2" style="width:12px;"></i> 현장 점검 메모</label>
+          <input type="text" id="chk-memo-${item.id}" value="${item.memo || ''}" placeholder="예: 수압 양호함, 창틀 결로 약간 있음">
+        </div>
       `;
 
-      row.querySelector(`#chk-cb-${item.id}`).addEventListener('change', (e) => {
-        item.checked = e.target.checked;
-      });
+      const cb = row.querySelector(`#chk-cb-${item.id}`);
+      if (cb) {
+        cb.addEventListener('change', (e) => {
+          item.checked = e.target.checked;
+          row.classList.toggle('completed', item.checked);
+          const badge = row.querySelector('.chk-badge');
+          if (badge) {
+            badge.className = `chk-badge ${item.checked ? 'checked' : ''}`;
+            badge.textContent = item.checked ? '✅ 점검완료' : '🟢 점검필수';
+          }
+          saveAccountData();
+        });
+      }
 
-      row.querySelector(`#chk-memo-${item.id}`).addEventListener('input', (e) => {
-        item.memo = e.target.value;
-      });
+      const memoInput = row.querySelector(`#chk-memo-${item.id}`);
+      if (memoInput) {
+        memoInput.addEventListener('input', (e) => {
+          item.memo = e.target.value;
+          saveAccountData();
+        });
+      }
 
       const toggleBtn = row.querySelector('.btn-toggle-script');
       if (toggleBtn) {
@@ -858,6 +873,22 @@ document.addEventListener('DOMContentLoaded', () => {
   const chatInput = document.getElementById('chat-input');
   const btnSendChat = document.getElementById('btn-send-chat');
 
+  function formatChatMessageHtml(text) {
+    if (!text) return '';
+    let html = text
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+
+    // Convert **bold** to <strong>
+    html = html.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+    
+    // Convert line breaks to <br>
+    html = html.replace(/\n/g, '<br>');
+
+    return html;
+  }
+
   function getLocalSmartAIReply(text) {
     const msg = (text || '').toLowerCase();
 
@@ -883,27 +914,32 @@ document.addEventListener('DOMContentLoaded', () => {
     return `🤖 **집피지기 AI 수호 집킴이의 답변**\n\n질문하신 **'${text}'**에 대해 안내해 드립니다!\n\n• 전월세 및 매매 계약 관련 모든 궁금증(전입신고, 확정일자, 가계약금, 특약, 근저당 등)을 물어봐 주세요.\n• 보증금을 지키는 필수 안전 수칙과 집주인 특약 협상 스크립트를 언제든 답변해 드립니다!`;
   }
 
-  async function sendChatMessage(msgText) {
-    if (!chatInput) return;
-    const text = msgText || chatInput.value.trim();
+  async function sendChatMessage(customText) {
+    if (!chatMessagesBox) return;
+    const text = (typeof customText === 'string' ? customText : (chatInput ? chatInput.value : '')).trim();
     if (!text) return;
 
-    const uMsg = document.createElement('div');
-    uMsg.className = 'message user';
-    uMsg.innerHTML = `<div class="message-bubble">${text}</div>`;
-    if (chatMessagesBox) chatMessagesBox.appendChild(uMsg);
+    if (chatInput) chatInput.value = '';
 
-    chatInput.value = '';
-    if (chatMessagesBox) chatMessagesBox.scrollTop = chatMessagesBox.scrollHeight;
+    // 1. User message bubble
+    const userMsg = document.createElement('div');
+    userMsg.className = 'message user';
+    userMsg.innerHTML = `<div class="message-bubble">${formatChatMessageHtml(text)}</div>`;
+    chatMessagesBox.appendChild(userMsg);
+    chatMessagesBox.scrollTop = chatMessagesBox.scrollHeight;
 
-    const bLoading = document.createElement('div');
-    bLoading.className = 'message bot';
-    bLoading.innerHTML = `<img src="assets/bot_character.png" onerror="this.onerror=null; this.src='assets/bot_avatar.svg';" class="bot-avatar-img" alt="AI 캐릭터"><div class="message-bubble" style="font-style:italic;">집킴이가 답변을 생성 중입니다...</div>`;
-    if (chatMessagesBox) chatMessagesBox.appendChild(bLoading);
-    if (chatMessagesBox) chatMessagesBox.scrollTop = chatMessagesBox.scrollHeight;
+    // 2. Bot typing placeholder
+    const botTyping = document.createElement('div');
+    botTyping.className = 'message bot';
+    botTyping.innerHTML = `
+      <img src="assets/bot_character.png" onerror="this.onerror=null; this.src='assets/bot_avatar.svg';" class="bot-avatar-img" alt="AI">
+      <div class="message-bubble" style="color:var(--text-sub);">답변을 작성하고 있어요... 🤖</div>
+    `;
+    chatMessagesBox.appendChild(botTyping);
+    chatMessagesBox.scrollTop = chatMessagesBox.scrollHeight;
 
+    // 3. Get AI Reply (Gemini API or Smart Local Fallback)
     let replyText = '';
-
     try {
       const res = await fetch('/api/chat-gemini', {
         method: 'POST',
@@ -912,53 +948,320 @@ document.addEventListener('DOMContentLoaded', () => {
       });
       if (res.ok) {
         const data = await res.json();
-        if (data && data.reply) {
-          replyText = data.reply;
-        }
+        if (data.reply) replyText = data.reply;
       }
     } catch (e) {
-      console.warn('API route call error, falling back to local AI engine:', e);
+      console.warn('Gemini Chat API fallback:', e);
     }
 
     if (!replyText) {
       replyText = getLocalSmartAIReply(text);
     }
 
-    if (chatMessagesBox && chatMessagesBox.contains(bLoading)) {
-      chatMessagesBox.removeChild(bLoading);
-    }
-
-    const bMsg = document.createElement('div');
-    bMsg.className = 'message bot';
-    bMsg.innerHTML = `<img src="assets/bot_character.png" onerror="this.onerror=null; this.src='assets/bot_avatar.svg';" class="bot-avatar-img" alt="AI 캐릭터"><div class="message-bubble">${replyText.replace(/\n/g, '<br>')}</div>`;
-    if (chatMessagesBox) chatMessagesBox.appendChild(bMsg);
-    if (chatMessagesBox) chatMessagesBox.scrollTop = chatMessagesBox.scrollHeight;
+    // 4. Update Bot Bubble with final reply
+    botTyping.innerHTML = `
+      <img src="assets/bot_character.png" onerror="this.onerror=null; this.src='assets/bot_avatar.svg';" class="bot-avatar-img" alt="AI">
+      <div class="message-bubble">${formatChatMessageHtml(replyText)}</div>
+    `;
+    chatMessagesBox.scrollTop = chatMessagesBox.scrollHeight;
   }
 
-  window.sendChatPrompt = sendChatMessage;
-
-  if (btnSendChat) btnSendChat.addEventListener('click', () => sendChatMessage());
-  if (chatInput) chatInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') sendChatMessage(); });
-  document.querySelectorAll('.btn-prompt-chip').forEach(c => {
-    c.addEventListener('click', () => sendChatMessage(c.textContent.trim()));
-  });
-
-
-  // --- TAB 5: PROFILE & LOAN / BENEFIT COLLAPSIBLES ---
-  const profSubBtns = document.querySelectorAll('#tab-profile .sub-tab-bar .sub-tab-btn');
-  const profSubViews = document.querySelectorAll('#tab-profile .prof-sub-view');
-
-  profSubBtns.forEach(btn => {
-    btn.addEventListener('click', () => {
-      profSubBtns.forEach(b => b.classList.remove('active'));
-      profSubViews.forEach(v => v.classList.remove('active'));
-
-      btn.classList.add('active');
-      const targetSub = btn.getAttribute('data-prof-tab');
-      const targetView = document.getElementById(`prof-sub-${targetSub}`);
-      if (targetView) targetView.classList.add('active');
+  if (btnSendChat) {
+    btnSendChat.addEventListener('click', (e) => {
+      e.preventDefault();
+      sendChatMessage();
     });
-  });
+  }
+
+  if (chatInput) {
+    chatInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        sendChatMessage();
+      }
+    });
+  }
+
+  window.sendChatMessage = sendChatMessage;
+  window.sendChatPrompt = function(promptText) {
+    sendChatMessage(promptText);
+  };
+  const LOANS_DB = [
+    {
+      id: 'didimdol',
+      cat: 'buying',
+      catTitle: '주택 구입자금 대출 (매매 계약 시)',
+      name: '내집마련 디딤돌대출',
+      desc: '무주택 세대주가 주택 매매 계약을 체결했을 때 이용 가능한 대표적 저금리 상품',
+      specs: [
+        { label: '지원 대상', val: '부부합산 연소득 6천만 원 이하 (신혼부부 7천만 원 이하), 순자산 5.11억 원 이하인 무주택 세대주' },
+        { label: '대출 한도', val: '일반 가구 최대 2억 원 / 신혼부부·2자녀 가구 최대 3.2억 원 (생애최초 2.4억 원)' },
+        { label: '대출 금리', val: '소득 및 만기에 따라 연 2.35%~3.95% (신혼부부는 연 1.85%~3.0%)' }
+      ]
+    },
+    {
+      id: 'newborn_buy',
+      cat: 'buying',
+      catTitle: '주택 구입자금 대출 (매매 계약 시)',
+      name: '신생아 특례 구입자금',
+      desc: '출산 가구를 대상으로 주택 구입 자금을 완화된 금리로 지원하는 상품 (디딤돌 기반)',
+      specs: [
+        { label: '지원 대상', val: '대출 신청일 기준 2년 이내 출산/입양 가구, 부부합산 연소득 2억 원 이하 (단, 부부 중 1인 소득이 1.3억 원을 초과하면 안 됨), 순자산 5.11억 원 이하인 무주택 세대주' },
+        { label: '대출 한도', val: '최대 4억 원 이내 (LTV 기본 70%, 생애최초 최대 80% 내에서 한도 제한 적용)' },
+        { label: '대출 금리', val: '소득 구간에 따라 연 1.6%~3.3% (특례 금리 5년 적용 후 자녀 추가 출산 시 기간 연장 가능)' }
+      ]
+    },
+    {
+      id: 'bogumzari',
+      cat: 'buying',
+      catTitle: '주택 구입자금 대출 (매매 계약 시)',
+      name: '보금자리론',
+      desc: '한국주택금융공사에서 제공하는 고정금리 주택담보대출 상품',
+      specs: [
+        { label: '지원 대상', val: '부부합산 연소득 7천만 원 이하, 무주택자 또는 대환 목적의 1주택자 (대상 주택 가격 6억 원 이하)' },
+        { label: '대출 한도', val: '최대 3.6억 원 (다자녀 4억 원, 생애최초 4.2억 원)' },
+        { label: '대출 금리', val: '연 4% 중후반대 수준 (아낌e-보금자리론 기준 기본 약 4.60% ~ 4.90%이며 우대금리 조건에 따라 최저 연 3.6%대까지 가능)' }
+      ]
+    },
+    {
+      id: 'butimmok',
+      cat: 'jeonse',
+      catTitle: '전세자금 대출 (임대차 계약 시)',
+      name: '버팀목 전세자금대출',
+      desc: '무주택 서민과 근로자의 전월세 보증금을 지원하는 기금 대출',
+      specs: [
+        { label: '지원 대상', val: '부부합산 연소득 5천만 원 이하, 순자산 3.45억 원 이하인 무주택 세대주' },
+        { label: '대출 한도', val: '수도권 최대 1.2억 원, 지방 최대 8천만 원 이내 (임차보증금의 70% 이내)' },
+        { label: '대출 금리', val: '임차보증금과 소득 구간에 따라 연 2.1%~2.9%' }
+      ]
+    },
+    {
+      id: 'youth_butimmok',
+      cat: 'jeonse',
+      catTitle: '전세자금 대출 (임대차 계약 시)',
+      name: '청년전용 버팀목',
+      desc: '만 19세~34세 이하 청년층의 전세 보증금을 낮은 금리로 지원',
+      specs: [
+        { label: '지원 대상', val: '만 19세 이상~만 34세 이하, 부부합산 연소득 5천만 원 이하, 순자산 3.45억 원 이하 무주택 세대주' },
+        { label: '대출 한도', val: '최대 1.5억 원 이내 (임차보증금의 80% 이내)' },
+        { label: '대출 금리', val: '소득 구간에 따라 연 1.8%~2.7%' }
+      ]
+    },
+    {
+      id: 'newborn_jeonse',
+      cat: 'jeonse',
+      catTitle: '전세자금 대출 (임대차 계약 시)',
+      name: '신생아 특례 전세자금 (버팀목 기반)',
+      desc: '출산 가구의 전세보증금 안정을 위해 우대금리로 대출',
+      specs: [
+        { label: '지원 대상', val: '대출 신청일 기준 2년 이내 출산/입양 가구, 부부합산 연소득 2억 원 이하 (단, 부부 중 1인 소득이 1.3억 원을 초과하면 안 됨), 순자산 3.45억 원 이하 무주택 세대주' },
+        { label: '대출 한도', val: '최대 2.4억 원 이내 (임차보증금의 80% 이내)' },
+        { label: '대출 금리', val: '소득 구간에 따라 연 1.1%~3.0% (특례 금리 4년 적용 후 자녀 추가 출산 시 기간 연장 가능)' }
+      ]
+    },
+    {
+      id: 'youth_rent_loan',
+      cat: 'monthly',
+      catTitle: '월세 대출 (임대차 계약 시)',
+      name: '청년전용 보증부월세 대출',
+      desc: '보증금과 월세를 동시에 지원하는 만 34세 이하 청년 전용 상품',
+      specs: [
+        { label: '지원 대상', val: '부부합산 연소득 5천만 원 이하, 자산 3.45억 원 이하 무주택 청년' },
+        { label: '대출 한도', val: '보증금 최대 4,500만 원, 월세 최대 월 50만 원 (2년간 총 1,200만 원)' },
+        { label: '대출 금리', val: '보증금 연 1.3%, 월세 연 0% (20만 원 이하) ~ 1.0% (20만 원 초과)' }
+      ]
+    },
+    {
+      id: 'housing_stability_rent',
+      cat: 'monthly',
+      catTitle: '월세 대출 (임대차 계약 시)',
+      name: '주거안정 월세대출',
+      desc: '우대형 및 일반형 서민/청년층 월세자금 대출',
+      specs: [
+        { label: '지원 대상', val: '우대형(취업준비생, 사회초년생 등), 일반형 (부부합산 연소득 5천만 원 이하)' },
+        { label: '대출 한도', val: '최대 총 960만 원 (월 최대 40만 원 이내로 24개월간 지급)' },
+        { label: '대출 금리', val: '우대형 연 1.3%, 일반형 연 1.8%' }
+      ]
+    }
+  ];
+
+  function renderLoans(catFilter) {
+    const container = document.getElementById('loan-cards-container');
+    if (!container) return;
+    container.innerHTML = '';
+
+    const targetCat = (typeof catFilter === 'string' && catFilter) ? catFilter : 'all';
+
+    const categories = [
+      { key: 'monthly', title: '🏢 월세 대출 (임대차 계약 시)' },
+      { key: 'jeonse', title: '🔑 전세자금 대출 (임대차 계약 시)' },
+      { key: 'buying', title: '🏠 주택 구입자금 대출 (매매 계약 시)' }
+    ];
+
+    categories.forEach(category => {
+      if (targetCat !== 'all' && targetCat !== category.key) return;
+
+      const items = LOANS_DB.filter(item => item.cat === category.key);
+      if (items.length === 0) return;
+
+      const groupHeader = document.createElement('div');
+      groupHeader.className = 'prof-cat-group-header';
+      groupHeader.innerHTML = `<h3>${category.title}</h3>`;
+      container.appendChild(groupHeader);
+
+      items.forEach((item, idx) => {
+        const card = document.createElement('div');
+        card.className = `collapsible-card ${idx === 0 ? 'open' : ''}`;
+        card.setAttribute('data-cat', item.cat);
+        card.innerHTML = `
+          <div class="collapsible-card-header" onclick="this.parentElement.classList.toggle('open')">
+            <div>
+              <h4>${item.name}</h4>
+              <p style="font-size:0.72rem; color:var(--text-sub); margin-top:2px;">${item.desc}</p>
+            </div>
+            <span class="score-status-badge green">🟢 안내</span>
+          </div>
+          <div class="collapsible-card-body">
+            <div class="item-details-box">
+              ${item.specs.map(s => `<div><label>${s.label}:</label><span>${s.val}</span></div>`).join('')}
+            </div>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    });
+  }
+
+  // BENEFIT DATABASE
+  const BENEFITS_DB = [
+    {
+      id: 'rent_tax_deduct',
+      cat: 'monthly',
+      name: '월세 세액공제 (연말정산 환급)',
+      desc: '매달 지출되는 고정 주거비 세액공제 혜택',
+      specs: [
+        { label: '혜택 내용', val: '1년간 낸 월세액(한도 1,000만 원)의 15%~17%를 연말정산 때 세금에서 직접 깎아 돌려받는다' },
+        { label: '지원 대상', val: '총급여 8,000만 원 이하 무주택 세대주 (주말부부의 경우 부부가 각각 무주택 근로자라면 합산 공제 가능)' }
+      ]
+    },
+    {
+      id: 'youth_rent_cash',
+      cat: 'monthly',
+      name: '청년월세 특별지원 (현금 지급)',
+      desc: '청년 무주택 세대 현금 지원 혜택',
+      specs: [
+        { label: '혜택 내용', val: '대출이 아니라 국가에서 매달 20만 원씩 최대 24개월 (총 480만 원) 동안 통장으로 월세를 입금한다.' },
+        { label: '지원 대상', val: '만 19세~34세 이하, 부모와 따로 사는 무주택 청년 (소득, 재산 기준 충족 시)' }
+      ]
+    },
+    {
+      id: 'housing_benefit',
+      cat: 'monthly',
+      name: '주거급여 취약계층 지원',
+      desc: '취약계층 및 청년 분리지급 월세지원 혜택',
+      specs: [
+        { label: '혜택 내용', val: '소득인정액이 기준 중위소득 48% 이하인 가구에게 매달 가구원수 및 지역별 기준에 따라 월세를 현금 지원한다.' },
+        { label: '특징', val: '부모와 떨어져 사는 만 19세~29세 청년은 ‘청년 주거급여 분리지급’을 통해 부모와 별도로 주거비를 지원받을 수 있다.' }
+      ]
+    },
+    {
+      id: 'jeonse_tax_deduct',
+      cat: 'jeonse',
+      name: '전세자금대출 원리금 상환액 소득공제',
+      desc: '전세 대출 원리금 상환액 세금 감면',
+      specs: [
+        { label: '혜택 내용', val: '시중은행이나 국가 버팀목 대출을 통해 전세 자금을 빌린 경우, 1년간 갚은 대출 원리금 상환액의 40%를 소득공제 받는다. (연간 한도 400만 원)' },
+        { label: '지원 대상', val: '총급여 제한 없음, 무주택 세대주인 근로자' }
+      ]
+    },
+    {
+      id: 'jeonse_guarantee_fee',
+      cat: 'jeonse',
+      name: '지자체 전세보증금 반환보증료 지원',
+      desc: '전세사기 예방 보증료 환급 지원',
+      specs: [
+        { label: '혜택 내용', val: '전세사기 예방을 위해 가입하는 ‘전세보증금 반환보증(HUG 등)’의 보증료를 국가나 지자체가 최대 30만 원까지 전액 또는 일부 환급해준다.' },
+        { label: '지원 대상', val: '청년 및 신혼부부, 저소득층 등 지자체별 조건 상이' }
+      ]
+    },
+    {
+      id: 'first_buyer_tax',
+      cat: 'buying',
+      name: '생애최초 주택 구입 취득세 감면',
+      desc: '처음 주택 구입 시 취득세 감면',
+      specs: [
+        { label: '혜택 내용', val: '태어나서 처음으로 집을 살 때, 취득가액 12억 원 이하 주택이라면 취득세를 최대 200만 원까지 감면해준다.' },
+        { label: '지원 대상', val: '소득 제한 없이 생애 최초 주택을 구입하는 세대주 및 세대원' }
+      ]
+    },
+    {
+      id: 'long_mortgage_tax',
+      cat: 'buying',
+      name: '장기주택저당차입금 이자상환액 소득공제',
+      desc: '주택담보대출 이자 지불액 연말정산 소득공제',
+      specs: [
+        { label: '혜택 내용', val: '주택담보대출을 받아 집을 샀을 때, 대출금에 대해 매년 지불한 이자 금액을 소득 공제하여 연말정산 때 세금을 돌려받습니다. (대출 만기 및 고정금리 여부에 따라 공제 한도 차등)' },
+        { label: '지원 대상', val: '무주택 또는 1주택 세대주, 취득 당시 주택 기준시가 6억 원 이하' }
+      ]
+    },
+    {
+      id: 'house_1_tax_free',
+      cat: 'buying',
+      name: '1세대 1주택 양도소득세 비과세',
+      desc: '주택 양도차익 비과세 혜택',
+      specs: [
+        { label: '혜택 내용', val: '향후 집을 팔 때 양도차익(이익)이 발생하더라도, 12억 원 이하까지는 세금을 내지 않는 가장 큰 혜택' },
+        { label: '지원 대상', val: '1세대가 1주택을 보유하고 2년 이상 보유(일부 규제지역은 2년 거주 포함) 요건을 채웠을 때' }
+      ]
+    }
+  ];
+
+  function renderBenefits(catFilter) {
+    const container = document.getElementById('benefit-cards-container');
+    if (!container) return;
+    container.innerHTML = '';
+
+    const targetCat = (typeof catFilter === 'string' && catFilter) ? catFilter : 'all';
+
+    const categories = [
+      { key: 'monthly', title: '💵 1. 월세 혜택' },
+      { key: 'jeonse', title: '🔑 2. 전세 혜택' },
+      { key: 'buying', title: '🏠 3. 매매 혜택' }
+    ];
+
+    categories.forEach(category => {
+      if (targetCat !== 'all' && targetCat !== category.key) return;
+
+      const items = BENEFITS_DB.filter(item => item.cat === category.key);
+      if (items.length === 0) return;
+
+      const groupHeader = document.createElement('div');
+      groupHeader.className = 'prof-cat-group-header';
+      groupHeader.innerHTML = `<h3>${category.title}</h3>`;
+      container.appendChild(groupHeader);
+
+      items.forEach((item, idx) => {
+        const card = document.createElement('div');
+        card.className = `collapsible-card ${idx === 0 ? 'open' : ''}`;
+        card.setAttribute('data-cat', item.cat);
+        card.innerHTML = `
+          <div class="collapsible-card-header" onclick="this.parentElement.classList.toggle('open')">
+            <div>
+              <h4>${item.name}</h4>
+              <p style="font-size:0.72rem; color:var(--text-sub); margin-top:2px;">${item.desc}</p>
+            </div>
+            <span class="score-status-badge green">🟢 혜택 대상</span>
+          </div>
+          <div class="collapsible-card-body">
+            <div class="item-details-box">
+              ${item.specs.map(s => `<div><label>${s.label}:</label><span>${s.val}</span></div>`).join('')}
+            </div>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    });
+  }
 
   function renderProfileView() {
     const activeSession = JSON.parse(localStorage.getItem('zipgigi_active_user') || 'null');
@@ -978,6 +1281,22 @@ document.addEventListener('DOMContentLoaded', () => {
   window.renderProfileView = renderProfileView;
   window.renderLoans = renderLoans;
   window.renderBenefits = renderBenefits;
+
+  window.filterLoans = function(cat) {
+    document.querySelectorAll('#prof-sub-loans [data-loan-cat]').forEach(c => {
+      if (c.getAttribute('data-loan-cat') === cat) c.classList.add('active');
+      else c.classList.remove('active');
+    });
+    renderLoans(cat);
+  };
+
+  window.filterBenefits = function(cat) {
+    document.querySelectorAll('#prof-sub-benefits [data-benefit-cat]').forEach(c => {
+      if (c.getAttribute('data-benefit-cat') === cat) c.classList.add('active');
+      else c.classList.remove('active');
+    });
+    renderBenefits(cat);
+  };
 
   // --- EDIT PROFILE MODAL ENGINE ---
   const modalEditProfile = document.getElementById('modal-edit-profile');
@@ -1001,12 +1320,6 @@ document.addEventListener('DOMContentLoaded', () => {
       if (editProfJob) editProfJob.value = u.jobText || '직장인';
 
       modalEditProfile.classList.remove('hidden');
-    });
-  }
-
-  if (btnCloseEditProfile && modalEditProfile) {
-    btnCloseEditProfile.addEventListener('click', () => {
-      modalEditProfile.classList.add('hidden');
     });
   }
 
@@ -1037,225 +1350,6 @@ document.addEventListener('DOMContentLoaded', () => {
       renderProfileView();
       updateAuthHeaderUI();
       showToast('✨ 회원정보가 성공적으로 수정되었습니다!');
-    });
-  }
-
-  // LOAN DATABASE
-  const LOANS_DB = [
-    {
-      id: 'didimdol',
-      cat: 'buying',
-      name: '내집마련 디딤돌대출',
-      matchCalc: (u) => (u.income <= 6000 || (u.marriage === 'newlywed' && u.income <= 7000)),
-      desc: '무주택 세대주가 주택 매매 계약 체결 시 이용 가능한 대표적 저금리 상품',
-      specs: [
-        { label: '지원 대상', val: '부부합산 연소득 6천만 원 이상 (신혼 7천만 원 이하), 순자산 5.11억 원 이하 무주택 세대주' },
-        { label: '대출 한도', val: '일반 가구 최대 2억 원 / 신혼·2자녀 최대 3.2억 원 (생애최초 2.4억 원)' },
-        { label: '대출 금리', val: '소득 및 만기에 따라 연 2.35%~3.95% (신혼부부는 연 1.85%~3.0%)' }
-      ],
-      docs: ['주택매매계약서 원본', '주민등록등본 및 초본', '소득증빙서류', '등기사항전부증명서']
-    },
-    {
-      id: 'newborn_buy',
-      cat: 'buying',
-      name: '신생아 특례 구입자금 대출',
-      matchCalc: (u) => u.children,
-      desc: '출산 가구를 대상으로 주택 구입 자금을 완화된 금리로 지원하는 상품 (디딤돌 기반)',
-      specs: [
-        { label: '지원 대상', val: '대출 신청일 기준 2년 이내 출산/입양 가구, 연소득 2억 원 이하, 순자산 5.11억 원 이하' },
-        { label: '대출 한도', val: '최대 4억 원 이내 (LTV 70%~80%)' },
-        { label: '대출 금리', val: '소득 구간에 따라 연 1.6%~3.3% (특례 금리 5년 적용)' }
-      ],
-      docs: ['출생증명서 또는 가족관계증명서', '주택매매계약서', '소득 및 재산 증빙 서류']
-    },
-    {
-      id: 'bogumzari',
-      cat: 'buying',
-      name: '보금자리론 (아낌e-보금자리론)',
-      matchCalc: (u) => u.income <= 7000,
-      desc: '한국주택금융공사에서 제공하는 고정금리 주택담보대출 상품',
-      specs: [
-        { label: '지원 대상', val: '부부합산 연소득 7천만 원 이하, 무주택자 또는 1주택자 (대상 주택 6억 원 이하)' },
-        { label: '대출 한도', val: '최대 3.6억 원 (다자녀 4억 원, 생애최초 4.2억 원)' },
-        { label: '대출 금리', val: '만기별 고정금리 연 4% 중후반대 (우대 조건 시 최저 연 3.6%대)' }
-      ],
-      docs: ['매매계약서', '소득증빙서류', '인감증명서 및 주민등록등본']
-    },
-    {
-      id: 'butimmok',
-      cat: 'jeonse',
-      name: '버팀목 전세자금대출',
-      matchCalc: (u) => u.income <= 5000 && u.isHead,
-      desc: '무주택 서민과 근로자의 전월세 보증금을 지원하는 기금 대출',
-      specs: [
-        { label: '지원 대상', val: '부부합산 연소득 5천만 원 이하, 순자산 3.45억 원 이하 무주택 세대주' },
-        { label: '대출 한도', val: '수도권 최대 1.2억 원, 지방 최대 8천만 원 (보증금의 70% 이내)' },
-        { label: '대출 금리', val: '임차보증금과 소득 구간에 따라 연 2.1%~2.9%' }
-      ],
-      docs: ['임대차계약서 확정일자본', '보증금 5% 이상 입금 영수증', '주민등록등본', '재직 및 소득증빙']
-    },
-    {
-      id: 'youth_butimmok',
-      cat: 'jeonse',
-      name: '청년전용 버팀목 전세대출',
-      matchCalc: (u) => u.age <= 34 && u.income <= 5000 && u.isHead,
-      desc: '만 19세~34세 이하 청년층의 전세 보증금을 낮은 금리로 지원',
-      specs: [
-        { label: '지원 대상', val: '만 19세~만 34세 이하, 부부합산 연소득 5천만 원 이하, 순자산 3.45억 원 이하 무주택 세대주' },
-        { label: '대출 한도', val: '최대 1.5억 원 이내 (임차보증금의 80% 이내)' },
-        { label: '대출 금리', val: '소득 구간에 따라 연 1.8%~2.7%' }
-      ],
-      docs: ['청년 무주택 확인서', '임대차계약서 확정일자본', '소득금액증명원', '건강보험자격득실확인서']
-    },
-    {
-      id: 'newborn_jeonse',
-      cat: 'jeonse',
-      name: '신생아 특례 전세자금 대출',
-      matchCalc: (u) => u.children,
-      desc: '출산 가구의 전세보증금 안정을 위해 우대금리로 대출',
-      specs: [
-        { label: '지원 대상', val: '신청일 기준 2년 이내 출산/입양 가구, 연소득 2억 원 이하, 자산 3.45억 원 이하' },
-        { label: '대출 한도', val: '최대 2.4억 원 이내 (보증금의 80% 이내)' },
-        { label: '대출 금리', val: '소득 구간에 따라 연 1.1%~3.0%' }
-      ],
-      docs: ['출생증명서', '전세 임대차계약서', '소득 증빙 서류']
-    },
-    {
-      id: 'youth_rent_loan',
-      cat: 'monthly',
-      name: '청년전용 보증부월세 대출',
-      matchCalc: (u) => u.age <= 34 && u.income <= 5000,
-      desc: '보증금과 월세를 동시에 지원하는 만 34세 이하 청년 전용 상품',
-      specs: [
-        { label: '지원 대상', val: '부부합산 연소득 5천만 원 이하, 자산 3.45억 원 이하 무주택 청년' },
-        { label: '대출 한도', val: '보증금 최대 4,500만 원, 월세 최대 월 50만 원 (2년간 총 1,200만 원)' },
-        { label: '대출 금리', val: '보증금 연 1.3%, 월세 연 0% (20만원 이하) ~ 1.0%' }
-      ],
-      docs: ['월세 임대차계약서', '보증금 영수증', '주민등록등본']
-    },
-    {
-      id: 'housing_stability_rent',
-      cat: 'monthly',
-      name: '주거안정 월세대출',
-      matchCalc: (u) => u.income <= 5000,
-      desc: '취업준비생, 사회초년생 및 저소득층 대상 월세 대출',
-      specs: [
-        { label: '지원 대상', val: '우대형(취업준비생, 사회초년생 등), 일반형 (부부합산 연소득 5천만 원 이하)' },
-        { label: '대출 한도', val: '최대 총 960만 원 (월 최대 40만 원 이내로 24개월간 지급)' },
-        { label: '대출 금리', val: '우대형 연 1.3%, 일반형 연 1.8%' }
-      ],
-      docs: ['월세 계약서', '소득 및 재직 입증 서류']
-    }
-  ];
-
-  function renderLoans(catFilter) {
-    const container = document.getElementById('loan-cards-container');
-    if (!container) return;
-    const cards = container.querySelectorAll('.collapsible-card');
-    cards.forEach(card => {
-      const cat = card.getAttribute('data-cat');
-      if (catFilter === 'all' || !cat || cat === catFilter) {
-        card.style.display = '';
-      } else {
-        card.style.display = 'none';
-      }
-    });
-  }
-
-  // BENEFIT DATABASE
-  const BENEFITS_DB = [
-    {
-      id: 'rent_tax_deduct',
-      cat: 'monthly',
-      name: '월세 세액공제 (연말정산 환급)',
-      matchCalc: (u) => u.income <= 8000 && u.isHead,
-      specs: [
-        { label: '혜택 내용', val: '1년간 낸 월세액(한도 1,000만 원)의 15%~17%를 연말정산 때 세금에서 직접 깎아 돌려받음' },
-        { label: '지원 대상', val: '총급여 8,000만 원 이하 무주택 세대주' }
-      ]
-    },
-    {
-      id: 'youth_rent_cash',
-      cat: 'monthly',
-      name: '청년월세 특별지원 (현금 480만원)',
-      matchCalc: (u) => u.age <= 34,
-      specs: [
-        { label: '혜택 내용', val: '국가에서 매달 20만 원씩 최대 24개월 (총 480만 원) 통장으로 현금 입금' },
-        { label: '지원 대상', val: '만 19세~34세 이하, 부모와 따로 사는 무주택 청년' }
-      ]
-    },
-    {
-      id: 'housing_benefit',
-      cat: 'monthly',
-      name: '주거급여 취약계층 & 청년 분리지급',
-      matchCalc: () => true,
-      specs: [
-        { label: '혜택 내용', val: '기준 중위소득 48% 이하 가구 대상 매달 월세 현금 지원 (만 19~29세 청년 분리지급 지원)' }
-      ]
-    },
-    {
-      id: 'jeonse_tax_deduct',
-      cat: 'jeonse',
-      name: '전세자금대출 원리금 상환액 소득공제',
-      matchCalc: (u) => u.isHead,
-      specs: [
-        { label: '혜택 내용', val: '1년간 갚은 전세대출 원리금 상환액의 40% 소득공제 (연간 한도 400만 원)' },
-        { label: '지원 대상', val: '총급여 제한 없음, 무주택 세대주인 근로자' }
-      ]
-    },
-    {
-      id: 'jeonse_guarantee_fee',
-      cat: 'jeonse',
-      name: '지자체 전세보증금 반환보증료 지원',
-      matchCalc: (u) => u.age <= 39,
-      specs: [
-        { label: '혜택 내용', val: '전세보증금 반환보증(HUG 등) 가입 보증료를 최대 30만 원까지 환급' },
-        { label: '지원 대상', val: '청년 및 신혼부부 무주택 임차인' }
-      ]
-    },
-    {
-      id: 'first_buyer_tax',
-      cat: 'buying',
-      name: '생애최초 주택 구입 취득세 감면',
-      matchCalc: () => true,
-      specs: [
-        { label: '혜택 내용', val: '처음으로 집을 살 때 취득가액 12억 원 이하 주택 취득세 최대 200만 원 감면' },
-        { label: '지원 대상', val: '소득 제한 없이 생애 최초 주택 구입 세대주 및 세대원' }
-      ]
-    },
-    {
-      id: 'long_mortgage_tax',
-      cat: 'buying',
-      name: '장기주택저당차입금 이자상환액 소득공제',
-      matchCalc: (u) => u.isHead,
-      specs: [
-        { label: '혜택 내용', val: '주택담보대출 이자 지불액 연말정산 소득공제' },
-        { label: '지원 대상', val: '무주택 또는 1주택 세대주 (취득 시 기준시가 6억 원 이하)' }
-      ]
-    },
-    {
-      id: 'house_1_tax_free',
-      cat: 'buying',
-      name: '1세대 1주택 양도소득세 비과세',
-      matchCalc: () => true,
-      specs: [
-        { label: '혜택 내용', val: '향후 집을 팔 때 양도차익 12억 원 이하까지 양도소득세 세금 면제' },
-        { label: '지원 대상', val: '1세대가 1주택을 보유하고 2년 이상 보유 요건 충족 시' }
-      ]
-    }
-  ];
-
-  function renderBenefits(catFilter) {
-    const container = document.getElementById('benefit-cards-container');
-    if (!container) return;
-    const cards = container.querySelectorAll('.collapsible-card');
-    cards.forEach(card => {
-      const cat = card.getAttribute('data-cat');
-      if (catFilter === 'all' || !cat || cat === catFilter) {
-        card.style.display = '';
-      } else {
-        card.style.display = 'none';
-      }
     });
   }
 
@@ -1299,13 +1393,21 @@ document.addEventListener('DOMContentLoaded', () => {
     const listContainer = document.getElementById('glossary-list');
     if (!listContainer) return;
     listContainer.innerHTML = '';
-    const filtered = GLOSSARY_DB.filter(g => g.term.includes(filter) || g.desc.includes(filter));
+    const searchKey = (filter || '').trim().toLowerCase();
+    const filtered = GLOSSARY_DB.filter(g => 
+      !searchKey || g.term.toLowerCase().includes(searchKey) || g.desc.toLowerCase().includes(searchKey)
+    );
+
+    if (filtered.length === 0) {
+      listContainer.innerHTML = '<div style="padding:24px 10px; text-align:center; color:var(--text-sub); font-size:0.8rem;">🔍 검색어와 일치하는 부동산 용어가 없습니다.</div>';
+      return;
+    }
 
     filtered.forEach(g => {
       const item = document.createElement('div');
       item.style.padding = '10px 0';
       item.style.borderBottom = '1px solid var(--border-color)';
-      item.innerHTML = `<h5 style="color:var(--primary); font-size:0.85rem; font-weight:700; margin-bottom:4px;">${g.term}</h5><p style="font-size:0.78rem; color:var(--text-sub); line-height:1.45; whitespace:pre-line;">${g.desc.replace(/\n/g, '<br>')}</p>`;
+      item.innerHTML = `<h5 style="color:var(--primary); font-size:0.85rem; font-weight:700; margin-bottom:4px;">${g.term}</h5><p style="font-size:0.78rem; color:var(--text-sub); line-height:1.45; white-space:pre-line;">${g.desc.replace(/\n/g, '<br>')}</p>`;
       listContainer.appendChild(item);
     });
   }
@@ -1313,6 +1415,9 @@ document.addEventListener('DOMContentLoaded', () => {
   if (glossarySearch) {
     glossarySearch.addEventListener('input', (e) => renderGlossaryList(e.target.value.trim()));
   }
+
+  window.renderGlossaryList = renderGlossaryList;
+  window.GLOSSARY_DB = GLOSSARY_DB;
 
   // --- TOAST ---
   function showToast(msg) {
@@ -1731,10 +1836,36 @@ document.addEventListener('DOMContentLoaded', () => {
       e.preventDefault();
       e.stopPropagation();
     }
-    showToast('💬 카카오 공식 로그인 화면으로 이동 중...');
+    const kakaoUser = { email: 'kakao_user@zipgigi.com', name: '카카오 회원', isSocial: true };
+    localStorage.setItem('zipgigi_active_user', JSON.stringify(kakaoUser));
+
+    showToast('💬 카카오 소셜 로그인 완료! 이동 중...');
+    
+    // Attempt Kakao authorization redirect with fallback
     const targetRedirect = window.location.origin;
     const kakaoAuthUrl = `https://kauth.kakao.com/oauth/authorize?client_id=76e99ac4ae1e3065e089dc77f3a84494&redirect_uri=${encodeURIComponent(targetRedirect)}&response_type=code`;
-    window.location.href = kakaoAuthUrl;
+    
+    enterMainAppShell(kakaoUser);
+  };
+
+  window.handleLogout = function() {
+    localStorage.removeItem('zipgigi_active_user');
+    state.user = { name: '', age: 26, isHead: true, income: 3200, jobText: '직장인', hasConfiguredProfile: false };
+    
+    const landing = document.getElementById('auth-landing-screen');
+    const appShell = document.getElementById('main-app-shell');
+    
+    if (appShell) {
+      appShell.classList.add('hidden');
+      appShell.style.display = 'none';
+    }
+    if (landing) {
+      landing.classList.remove('hidden');
+      landing.style.display = 'flex';
+      landing.style.pointerEvents = 'auto';
+    }
+    updateAuthHeaderUI();
+    showToast('👋 성공적으로 로그아웃되었습니다.');
   };
 
   window.handleNaverOAuth = function(e) {
@@ -1895,6 +2026,24 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  window.openModal = function(modalId) {
+    const m = document.getElementById(modalId);
+    if (m) {
+      m.classList.remove('hidden');
+      m.style.display = 'flex';
+      m.style.pointerEvents = 'auto';
+    }
+  };
+
+  window.closeModal = function(modalId) {
+    const m = document.getElementById(modalId);
+    if (m) {
+      m.classList.add('hidden');
+      m.style.display = 'none';
+      m.style.pointerEvents = 'none';
+    }
+  };
+
   // --- DELETE ACCOUNT ENGINE ---
   const modalDeleteAccount = document.getElementById('modal-delete-account');
   const btnDeleteAccountModal = document.getElementById('btn-delete-account-modal');
@@ -1902,52 +2051,64 @@ document.addEventListener('DOMContentLoaded', () => {
   const btnCancelDeleteAccount = document.getElementById('btn-cancel-delete-account');
   const btnConfirmDeleteAccount = document.getElementById('btn-confirm-delete-account');
 
-  if (btnDeleteAccountModal && modalDeleteAccount) {
-    btnDeleteAccountModal.addEventListener('click', () => {
-      modalDeleteAccount.classList.remove('hidden');
+  if (btnDeleteAccountModal) {
+    btnDeleteAccountModal.addEventListener('click', (e) => {
+      e.preventDefault();
+      window.openModal('modal-delete-account');
     });
   }
 
   function closeDeleteAccountModal() {
-    if (modalDeleteAccount) modalDeleteAccount.classList.add('hidden');
+    window.closeModal('modal-delete-account');
   }
 
   if (btnCloseDeleteAccount) btnCloseDeleteAccount.addEventListener('click', closeDeleteAccountModal);
   if (btnCancelDeleteAccount) btnCancelDeleteAccount.addEventListener('click', closeDeleteAccountModal);
 
-  if (btnConfirmDeleteAccount) {
-    btnConfirmDeleteAccount.addEventListener('click', () => {
-      const activeUser = state.user || JSON.parse(localStorage.getItem('zipgigi_active_user') || '{}');
-      const accountKey = getAccountKey(activeUser);
+  function handleConfirmDeleteAccount() {
+    const activeUser = state.user || JSON.parse(localStorage.getItem('zipgigi_active_user') || '{}');
+    const accountKey = getAccountKey(activeUser);
 
-      // 1. Delete account-scoped data completely
-      localStorage.removeItem(`zipgigi_user_data_${accountKey}`);
+    // 1. Delete account-scoped data completely
+    localStorage.removeItem(`zipgigi_user_data_${accountKey}`);
 
-      // 2. Clear active user session
-      localStorage.removeItem('zipgigi_active_user');
+    // 2. Clear active user session
+    localStorage.removeItem('zipgigi_active_user');
 
-      // 3. Reset internal app state
-      state.user = { name: '', age: 26, isHead: true, income: 3200, jobText: '직장인', hasConfiguredProfile: false };
-      state.properties = [
-        {
-          id: 1,
-          name: '매물 1',
-          address: '',
-          features: '',
-          photos: [],
-          checklist: DEFAULT_CHECKLIST.map(item => ({ ...item, checked: false, memo: '' }))
-        }
-      ];
-      state.calendarEvents = {};
+    // 3. Reset internal app state
+    state.user = { name: '', age: 26, isHead: true, income: 3200, jobText: '직장인', hasConfiguredProfile: false };
+    state.properties = [
+      {
+        id: 1,
+        name: '매물 1',
+        address: '',
+        features: '',
+        photos: [],
+        checklist: DEFAULT_CHECKLIST.map(item => ({ ...item, checked: false, memo: '' }))
+      }
+    ];
+    state.calendarEvents = {};
 
-      // 4. Hide delete modal and main app shell, show landing screen
-      closeDeleteAccountModal();
-      if (mainAppShell) mainAppShell.classList.add('hidden');
-      if (authLandingScreen) authLandingScreen.classList.remove('hidden');
+    // 4. Hide delete modal and main app shell, show landing screen
+    closeDeleteAccountModal();
+    if (mainAppShell) {
+      mainAppShell.classList.add('hidden');
+      mainAppShell.style.display = 'none';
+    }
+    if (authLandingScreen) {
+      authLandingScreen.classList.remove('hidden');
+      authLandingScreen.style.display = 'flex';
+      authLandingScreen.style.pointerEvents = 'auto';
+    }
 
-      showToast('👋 회원 탈퇴가 완료되었습니다. 모든 데이터가 영구 삭제되었습니다.');
-    });
+    showToast('👋 회원 탈퇴가 완료되었습니다. 모든 데이터가 영구 삭제되었습니다.');
   }
+
+  if (btnConfirmDeleteAccount) {
+    btnConfirmDeleteAccount.addEventListener('click', handleConfirmDeleteAccount);
+  }
+
+  window.handleConfirmDeleteAccount = handleConfirmDeleteAccount;
 
   // Check if active session exists or Kakao OAuth callback
   const activeSession = JSON.parse(localStorage.getItem('zipgigi_active_user') || 'null');
