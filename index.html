@@ -106,7 +106,7 @@
             </div>
             
             <div class="header-actions">
-              <button type="button" class="btn-icon-action" id="btn-tutorial-modal" onclick="window.openModal && window.openModal('modal-tutorial')">
+              <button type="button" class="btn-icon-action" id="btn-tutorial-modal" onclick="window.updateTutorialSlide && window.updateTutorialSlide(1); window.openModal && window.openModal('modal-tutorial')">
                 <i data-lucide="help-circle"></i>
                 <span>가이드</span>
               </button>
@@ -810,14 +810,14 @@
 
           <div class="tut-footer">
             <div class="tut-dots">
-              <span class="dot active" data-dot="1"></span>
-              <span class="dot" data-dot="2"></span>
-              <span class="dot" data-dot="3"></span>
+              <span class="dot active" data-dot="1" onclick="window.updateTutorialSlide && window.updateTutorialSlide(1)" style="cursor:pointer;"></span>
+              <span class="dot" data-dot="2" onclick="window.updateTutorialSlide && window.updateTutorialSlide(2)" style="cursor:pointer;"></span>
+              <span class="dot" data-dot="3" onclick="window.updateTutorialSlide && window.updateTutorialSlide(3)" style="cursor:pointer;"></span>
             </div>
 
             <div class="tut-nav-btns">
-              <button type="button" class="btn-tut-prev hidden" id="btn-tut-prev">이전</button>
-              <button type="button" class="btn-primary btn-tut-next" id="btn-tut-next">다음 <i data-lucide="chevron-right" style="width:14px; height:14px;"></i></button>
+              <button type="button" class="btn-tut-prev hidden" id="btn-tut-prev" onclick="window.prevTutorialSlide && window.prevTutorialSlide()">이전</button>
+              <button type="button" class="btn-primary btn-tut-next" id="btn-tut-next" onclick="window.nextTutorialSlide && window.nextTutorialSlide()">다음 <i data-lucide="chevron-right" style="width:14px; height:14px;"></i></button>
               <button type="button" class="btn-primary btn-tut-start hidden" id="btn-tut-start" onclick="window.closeModal && window.closeModal('modal-tutorial')">집피지기 시작하기 🚀</button>
             </div>
           </div>
@@ -1001,6 +1001,64 @@
       }
     };
 
+    window.currentTutSlide = 1;
+    window.updateTutorialSlide = function(slideNum) {
+      window.currentTutSlide = slideNum || 1;
+      var badge = document.getElementById('tut-step-badge');
+      if (badge) badge.textContent = window.currentTutSlide + ' / 3';
+
+      var slides = document.querySelectorAll('.tut-slide');
+      slides.forEach(function(s) {
+        if (Number(s.getAttribute('data-tut-slide')) === window.currentTutSlide) {
+          s.classList.add('active');
+          s.style.display = 'flex';
+        } else {
+          s.classList.remove('active');
+          s.style.display = 'none';
+        }
+      });
+
+      var dots = document.querySelectorAll('.tut-dots .dot');
+      dots.forEach(function(d) {
+        if (Number(d.getAttribute('data-dot')) === window.currentTutSlide) {
+          d.classList.add('active');
+        } else {
+          d.classList.remove('active');
+        }
+      });
+
+      var btnPrev = document.getElementById('btn-tut-prev');
+      var btnNext = document.getElementById('btn-tut-next');
+      var btnStart = document.getElementById('btn-tut-start');
+
+      if (btnPrev) {
+        if (window.currentTutSlide === 1) btnPrev.classList.add('hidden');
+        else btnPrev.classList.remove('hidden');
+      }
+
+      if (btnNext && btnStart) {
+        if (window.currentTutSlide === 3) {
+          btnNext.classList.add('hidden');
+          btnStart.classList.remove('hidden');
+        } else {
+          btnNext.classList.remove('hidden');
+          btnStart.classList.add('hidden');
+        }
+      }
+    };
+
+    window.nextTutorialSlide = function() {
+      if (window.currentTutSlide < 3) {
+        window.updateTutorialSlide(window.currentTutSlide + 1);
+      }
+    };
+
+    window.prevTutorialSlide = function() {
+      if (window.currentTutSlide > 1) {
+        window.updateTutorialSlide(window.currentTutSlide - 1);
+      }
+    };
+
     window.handleLogout = function() {
       localStorage.removeItem('zipgigi_active_user');
       var landing = document.getElementById('auth-landing-screen');
@@ -1056,7 +1114,76 @@
       });
     };
 
-    window.sendChatMessage = function(customText) {
+    function getLocalSmartAIReply(text) {
+      var msg = (text || '').toLowerCase();
+
+      var realEstateKeywords = [
+        '부동산', '전세', '월세', '매매', '보증금', '대출', '버팀목', '디딤돌', '주담대', '주택담보',
+        '등기부', '근저당', '융자', '특약', '가계약', '계약', '확정일자', '전입신고', '대항력',
+        '복비', '중개', '수수료', '원상복구', '수리', '벽지', '관리비', '공과금', '재계약', '갱신',
+        '묵시적', '중도해지', '파기', '집주인', '임대인', '임차인', '세입자', '오피스텔', '원룸', '아파트',
+        '청약', '청년', '이사', '집', '주택', '건물', '을구', '갑구'
+      ];
+
+      var isRealEstateRelated = realEstateKeywords.some(function(kw) { return msg.indexOf(kw) !== -1; });
+
+      if (!isRealEstateRelated) {
+        return '😊 **안녕하세요! 저는 2030 부동산 안심 계약 수호 AI \'집킴이\'예요.**\n\n질문하신 내용은 **부동산 / 주거 / 계약 / 대출 범위를 벗어난 질문**이라 자세히 안내해 드리기 어려워요.\n\n🏡 **부동산과 관련된 질문을 주시면 대화하듯 친절하게 안내해 드려요!**\n• 전세와 월세/반전세의 차이점 및 나에게 유리한 계약 방식\n• 전입신고, 확정일자, 대항력 확보 및 보증금 보호 수칙\n• 청년 버팀목/디딤돌 대출 자격 및 주택담보대출 비교\n• 집주인 특약 작성법, 복비(중개수수료), 관리비, 원상복구 수리기준 등';
+      }
+
+      if ((msg.indexOf('주택담보') !== -1 || msg.indexOf('주담대') !== -1) && (msg.indexOf('전세') !== -1 || msg.indexOf('버팀목') !== -1)) {
+        return '😊 **아니요, 두 대출은 목적이 완전히 다른 상품이에요!**\n\n쉽게 차이점을 비교해 드릴게요:\n\n• **주택담보대출 (매매용)**: 내 집을 아예 **\'집을 살 때(매매)\'** 집을 담보로 큰 돈을 빌리는 대출이에요.\n• **청년 버팀목 전세대출 (전세용)**: 빌려 사는 집의 **\'전세 보증금\'**을 마련하기 위해 정부에서 낮은 금리로 지원해 주는 전세 전용 대출이랍니다!\n\n💡 **한 줄 정리**: 집을 사실 예정이라면 **\'주택담보대출\'**, 전세로 들어가실 예정이라면 **\'버팀목 전세대출\'**을 선택하셔야 해요!';
+      }
+
+      if (msg.indexOf('전세') !== -1 && msg.indexOf('월세') !== -1 && (msg.indexOf('차이') !== -1 || msg.indexOf('비교') !== -1 || msg.indexOf('알려줘') !== -1 || msg.indexOf('뭐가') !== -1)) {
+        return '😊 **전세와 월세는 매달 내는 고정 주거비 유무가 가장 큰 차이예요!**\n\n두 계약의 특징을 비교해 드릴게요:\n\n• **전세**: 집주인에게 목돈 보증금만 맡겼다가 계약 만료 시 전액 돌려받는 방식이에요. 매달 내는 월세가 없어서 고정 지출을 아낄 수 있어요.\n• **월세**: 보증금을 적게 넣는 대신, 매달 정해진 집세를 집주인에게 내는 방식이에요.\n\n💡 **어떤 게 나에게 유리할까?**\n- 목돈 보증금을 마련할 수 있다면 **\'전세\'**가 월 고정 비용을 줄이기에 유리하고,\n- 보증금 목돈 마련이 부담스럽다면 **\'월세\'**가 적합하답니다!';
+      }
+
+      if (msg.indexOf('복비') !== -1 || msg.indexOf('중개수수료') !== -1 || msg.indexOf('중개 수수료') !== -1) {
+        return '💰 **부동산 중개수수료(복비)는 법정 상한 요율이 정해져 있어요!**\n\n관련 정보를 안내해 드릴게요:\n\n• **지급 시기**: 보통 계약서를 쓸 때가 아니라 **잔금을 치르고 입주하는 날** 중개사에게 입금하시면 돼요.\n• **요율 기준**: 전월세 보증금 및 월세액 환산 금액에 따라 상한 요율(0.3%~0.4% 등)이 정해져 있답니다.\n• **꿀팁**: 현금영수증 발행을 요청하시면 연말정산 때 세액공제/소득공제 혜택을 받으실 수 있어요!';
+      }
+
+      if (msg.indexOf('묵시적') !== -1 || msg.indexOf('재계약') !== -1 || msg.indexOf('연장') !== -1) {
+        return '🔄 **계약 만료 전 아무 말이 없었다면 \'묵시적 갱신\'이 적용돼요!**\n\n• **규정**: 계약 만료 2~6개월 전까지 집주인이나 세입자 모두 연장이나 해지에 대해 말이 없었다면, 이전과 동일한 조건으로 2년 자동 연장돼요.\n• **세입자의 권리**: 묵시적 갱신 중 세입자는 언제든 해지를 통보할 수 있고, 통보 후 3개월이 지나면 효력이 발생해 보증금을 돌려받을 수 있어요!';
+      }
+
+      if (msg.indexOf('원상복구') !== -1 || msg.indexOf('수리') !== -1 || msg.indexOf('벽지') !== -1 || msg.indexOf('파손') !== -1) {
+        return '🛠️ **집 수리비와 원상복구 책임 기준을 알려드릴게요!**\n\n• **집주인 부담**: 보일러 고장, 수전 낡음, 세월에 따른 자연스러운 벽지 변색 등 집의 주요 설비 노후화는 임대인이 수리해 줘야 해요.\n• **세입자 부담**: 세입자 과실로 문이나 타일이 깨지거나, 반려동물 손상 등 세입자 부주의로 발생한 파손은 세입자가 원상복구해야 한답니다.';
+      }
+
+      if (msg.indexOf('관리비') !== -1 || msg.indexOf('공과금') !== -1) {
+        return '📋 **원룸/오피스텔 관리비는 계약 전에 포함 항목을 꼭 확인하셔야 해요!**\n\n• **확인 사항**: 인터넷, TV, 수도세, 건물 청소비, 엘리베이터 유지비 등이 관리비 합계에 포함되어 있는지 체크하세요.\n• **꿀팁**: 계약서 작성 시 "관리비 00만 원(인터넷, 수도 포함)"처럼 명확히 기재해 두시는 것이 좋아요!';
+      }
+
+      if (msg.indexOf('중도해지') !== -1 || msg.indexOf('중도 해지') !== -1 || (msg.indexOf('계약') !== -1 && msg.indexOf('파기') !== -1)) {
+        return '🚪 **계약 기간 도중에 이사를 나가야 할 때 대응법이에요!**\n\n• **관례**: 만기 전 중도 해지 시에는 세입자가 새로운 세입자를 구하고, 발생하는 중개수수료(복비)를 부담하는 것이 일반적인 부동산 관례예요.\n• **팁**: 집주인에게 사정을 미리 친절하게 말씀드리고 부동산에 매물을 빠르게 내놓으시는 것이 좋습니다!';
+      }
+
+      if (msg.indexOf('가계약금') !== -1 || msg.indexOf('가계약') !== -1) {
+        return '😮 **가계약금은 미리 약속을 해두지 않으면 돌려받기 어려울 수 있어요!**\n\n• **원칙**: 민법상 가계약도 계약의 일부라서 마음대로 파기하면 돌려받지 못하는 경우가 많아요.\n• **해결 팁**: 송금하기 전에 중개사나 집주인에게 *"대출이 안 나오면 가계약금 전액을 돌려준다"*는 조항을 **문자나 카톡으로 꼭 약속**받고 돈을 보내셔야 해요!';
+      }
+
+      if (msg.indexOf('근저당') !== -1 || msg.indexOf('융자') !== -1) {
+        return '🛡️ **근저당은 집주인이 집을 담보로 은행에서 받은 대출을 말해요!**\n\n계약 전 꼭 확인하셔야 해요:\n\n• 등기부등본 **\'을구\'**에서 집주인의 빚(근저당)을 확인하세요.\n• **(집주인 빚 + 내 보증금)**이 **집 시세의 70% 이하**여야 안전한 매물이에요!';
+      }
+
+      if (msg.indexOf('확정일자') !== -1 || msg.indexOf('대항력') !== -1 || msg.indexOf('받는') !== -1 || msg.indexOf('어떻게') !== -1 || msg.indexOf('방법') !== -1) {
+        return '⏰ **확정일자는 이사 후 보증금을 지키는 가장 중요한 절차예요!**\n\n받는 방법을 친절히 알려드릴게요:\n\n1. **주민센터 방문**: 이사한 동네 **주민센터(행정복지센터)**에 계약서 원본과 신분증을 갖고 가시면 즉시 도장을 찍어 줘요.\n2. **인터넷 신청**: **인터넷등기소(iros.go.kr)**나 **정부24**에서 계약서 사진을 올려 온라인으로도 신청할 수 있답니다.\n\n💡 이사 당일 전입신고와 확정일자를 함께 받아두셔야 집이 경매로 넘어가도 보증금을 안전하게 지킬 수 있어요!';
+      }
+
+      if (msg.indexOf('특약') !== -1 || msg.indexOf('거절') !== -1) {
+        return '🤝 **집주인이 특약을 안 넣어준다고 거절할 땐 이렇게 조리 있게 말씀해 보세요!**\n\n💬 *"사장님, 집주인님을 못 믿어서가 아니라 요즘 은행 청년 대출 심사 서류 절차상 꼭 들어가는 필수 문구라고 합니다. 제 개인 변심으로 취소하려는 게 아니니 안심해 주세요!"*';
+      }
+
+      if (msg.indexOf('버팀목') !== -1 || msg.indexOf('전세대출') !== -1 || msg.indexOf('대출') !== -1) {
+        return '🏦 **청년 버팀목 전세자금대출에 대해 궁금하시군요!**\n\n• **대상**: 만 19세~34세 무주택 세대주 (소득 5천만 원 이하)\n• **혜택**: 연 1.5%~2.1% 수준의 초저금리로 최대 2억 원(보증금의 80%)까지 대출받을 수 있어요.\n\n프로필 탭의 **\'대출 진단기\'**를 활용해 보시면 1초 만에 맞춤 한도를 진단해 드려요!';
+      }
+
+      return '🤖 **안녕하세요! 2030 부동산 안심 수호 AI 집킴이에요.**\n\n질문하신 **\'' + text + '\'**에 대해 대화하듯 안내해 드릴게요!\n\n부동산 계약 전 등기부등본 확인, 전입신고와 확정일자 부여, 대출 미승인 시 반환 특약 기재가 가장 중요해요. 더 궁금한 점이 있으시다면 언제든 편하게 물어보세요!';
+    }
+    window.getLocalSmartAIReply = getLocalSmartAIReply;
+
+    window.sendChatMessage = async function(customText) {
       var inputEl = document.getElementById('chat-input');
       var msgBox = document.getElementById('chat-messages-box');
       if (!msgBox) return;
@@ -1069,25 +1196,44 @@
 
       var userMsg = document.createElement('div');
       userMsg.className = 'message user';
-      userMsg.innerHTML = '<div class="message-bubble">' + text.replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</div>';
+      userMsg.innerHTML = '<div class="message-bubble">' + text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</div>';
       msgBox.appendChild(userMsg);
       msgBox.scrollTop = msgBox.scrollHeight;
 
       var botTyping = document.createElement('div');
       botTyping.className = 'message bot';
-      botTyping.innerHTML = '<img src="assets/bot_character.png" onerror="this.onerror=null; this.src=\'assets/bot_avatar.svg\';" class="bot-avatar-img" alt="AI"><div class="message-bubble" style="color:var(--text-sub);">답변을 작성하고 있어요... 🤖</div>';
+      botTyping.innerHTML = '<img src="assets/bot_character.png" onerror="this.onerror=null; this.src=\'assets/bot_avatar.svg\';" class="bot-avatar-img" alt="AI"><div class="message-bubble" style="color:var(--text-sub);">Gemini AI가 답변을 작성하고 있어요... 🤖</div>';
       msgBox.appendChild(botTyping);
       msgBox.scrollTop = msgBox.scrollHeight;
 
-      setTimeout(function() {
-        var replyText = '🤖 **집피지기 AI 수호 집킴이의 답변**\n\n질문하신 **\'' + text + '\'**에 대해 안내해 드립니다!\n\n• 전월세 및 매매 계약 관련 모든 궁금증(전입신고, 확정일자, 가계약금, 특약, 근저당 등)을 물어봐 주세요.\n• 보증금을 지키는 필수 안전 수칙과 집주인 특약 협상 스크립트를 답변해 드립니다!';
-        if (window.getLocalSmartAIReply) {
-          replyText = window.getLocalSmartAIReply(text);
+      var replyText = '';
+      try {
+        var res = await fetch('/api/chat-gemini', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: text })
+        });
+        if (res.ok) {
+          var data = await res.json();
+          if (data.reply) replyText = data.reply;
         }
-        var html = replyText.trim().replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>');
-        botTyping.innerHTML = '<img src="assets/bot_character.png" onerror="this.onerror=null; this.src=\'assets/bot_avatar.svg\';" class="bot-avatar-img" alt="AI"><div class="message-bubble">' + html + '</div>';
-        msgBox.scrollTop = msgBox.scrollHeight;
-      }, 400);
+      } catch (e) {
+        console.warn('Gemini API fetch fallback:', e);
+      }
+
+      if (!replyText) {
+        replyText = getLocalSmartAIReply(text);
+      }
+
+      var html = replyText.trim()
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+        .replace(/\n/g, '<br>');
+
+      botTyping.innerHTML = '<img src="assets/bot_character.png" onerror="this.onerror=null; this.src=\'assets/bot_avatar.svg\';" class="bot-avatar-img" alt="AI"><div class="message-bubble">' + html + '</div>';
+      msgBox.scrollTop = msgBox.scrollHeight;
     };
 
     window.switchAppTab = function(targetTabId) {
