@@ -56,7 +56,7 @@
             </div>
             <div class="form-group hidden" id="landing-group-name">
               <label for="landing-auth-name">이름 (닉네임)</label>
-              <input type="text" id="landing-auth-name" placeholder="홍길동 / 황예은">
+              <input type="text" id="landing-auth-name" placeholder="홍길동 / 행복한자취러102">
             </div>
 
             <button type="submit" class="btn-primary full-width" id="landing-btn-submit" style="margin-top:6px; padding:12px;">
@@ -295,61 +295,17 @@
             </div>
 
             <!-- Property Records & Checklist (매물 기록) -->
-            <div class="card-box">
+            <div class="card-box" id="property-records-card-box">
               <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-                <h3 class="card-title" style="margin-bottom:0;"><i data-lucide="clipboard-list"></i> 매물 기록</h3>
-                <button type="button" class="btn-sm-danger" id="btn-delete-property"><i data-lucide="trash-2" style="width:12px;"></i> 매물 삭제</button>
+                <h3 class="card-title" style="margin-bottom:0;"><i data-lucide="clipboard-list"></i> 매물 기록 및 임장 노트</h3>
+                <button type="button" class="btn-sm-outline" id="btn-add-property-top" onclick="window.addNewPropertyCard && window.addNewPropertyCard()" style="white-space:nowrap; background:#f0fdf4; border-color:#bbf7d0; color:#15803d; font-size:0.75rem; padding:6px 12px; font-weight:700;">
+                  + 새 매물 추가
+                </button>
               </div>
-              <p class="card-sub-desc">방문하신 여러 매물의 정보, 사진 및 체크리스트를 기록하세요.</p>
+              <p class="card-sub-desc">매물 이름을 탭하시면 작성된 상세 임장 노트 및 체크리스트가 펼쳐집니다.</p>
 
-              <!-- Property Tabs Bar -->
-              <div class="property-tab-bar" id="property-tab-bar"></div>
-
-              <!-- Active Property Form & Checklist Details -->
-              <div class="property-record-details" id="property-record-details">
-                <div class="form-group">
-                  <label for="prop-name">매물 이름</label>
-                  <input type="text" id="prop-name" placeholder="예: 신수동 채광 원룸 302호">
-                </div>
-
-                <div class="form-group">
-                  <label for="prop-address">매물 주소</label>
-                  <div style="display:flex; gap:6px;">
-                    <input type="text" id="prop-address" placeholder="예: 서울시 마포구 신수동 100-1" style="flex:1;">
-                    <button type="button" class="btn-sm-outline" id="btn-search-map-property" style="white-space:nowrap; background:#f0fdf4; border-color:#bbf7d0; color:#15803d; font-size:0.75rem; padding:0 10px;">
-                      🗺️ 카카오맵 지도 보기
-                    </button>
-                  </div>
-                  <div id="property-map-container" class="map-preview-box hidden" style="width:100%; height:180px; border-radius:12px; margin-top:8px; border:1px solid #cbd5e1; overflow:hidden;"></div>
-                </div>
-
-                <div class="form-group">
-                  <label for="prop-features">매물 특징 & 메모</label>
-                  <textarea id="prop-features" rows="2" placeholder="예: 채광 우수, 보증금 8천/월세 45, 관리비 5만원 (인터넷 포함)"></textarea>
-                </div>
-
-                <!-- Photos Upload Section -->
-                <div class="form-group">
-                  <label>매물 사진 첨부</label>
-                  <div class="file-upload-box" id="prop-photo-upload-box">
-                    <input type="file" id="input-prop-photos" accept="image/*" multiple>
-                    <div class="upload-icon-label">
-                      <i data-lucide="image" style="width:24px; height:24px; color:var(--primary);"></i>
-                      <span>사진 추가하기 (여러 장 선택 가능)</span>
-                    </div>
-                  </div>
-                  <div class="prop-photo-preview-grid" id="prop-photo-gallery"></div>
-                </div>
-
-                <hr style="margin:14px 0; border:none; border-top:1px solid var(--border-light);">
-
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                  <h4 style="font-size:0.85rem; font-weight:700; color:#0f172a;">체크리스트</h4>
-                  <button type="button" class="btn-sm-outline" id="btn-add-custom-chk"><i data-lucide="plus" style="width:12px;"></i> 항목 추가</button>
-                </div>
-
-                <div class="checklist-container" id="checklist-container"></div>
-              </div>
+              <!-- Property Cards List Container (Collapsed Preview Cards by Default) -->
+              <div class="property-cards-list" id="property-cards-container" style="display:flex; flex-direction:column; gap:12px; margin-top:10px;"></div>
             </div>
           </section>
 
@@ -407,7 +363,7 @@
                 </div>
                 <div class="profile-info-content">
                   <div class="profile-name-row">
-                    <h3 id="prof-disp-name">황예은 님</h3>
+                    <h3 id="prof-disp-name">홍길동 님</h3>
                     <span class="user-badge-tag">맞춤 아카이브</span>
                   </div>
                   <p class="prof-sub" id="prof-disp-details">만 26세 · 세대주 · 소득 3,200만원 · 직장인</p>
@@ -856,8 +812,8 @@
                 <div class="form-group">
                   <label for="onboard-prof-name" class="form-label-bold"><i data-lucide="user-check"></i> 내 닉네임</label>
                   <div class="input-with-action">
-                    <input type="text" id="onboard-prof-name" placeholder="예: 황예은 / 행복한자취러482" required class="custom-input-lg">
-                    <button type="button" class="btn-random-nickname-pill" id="btn-gen-random-name-onboard">🎲 랜덤 뽑기</button>
+                    <input type="text" id="onboard-prof-name" placeholder="예: 안심세입자 / 행복한자취러482" required class="custom-input-lg">
+                    <button type="button" class="btn-random-nickname-pill" id="btn-gen-random-name-onboard" onclick="window.generateRandomNameOnboard && window.generateRandomNameOnboard()">🎲 랜덤 뽑기</button>
                   </div>
                 </div>
 
@@ -910,8 +866,8 @@
               <div class="form-group">
                 <label for="edit-prof-name">이름 (닉네임)</label>
                 <div style="display:flex; gap:6px;">
-                  <input type="text" id="edit-prof-name" placeholder="홍길동 / 황예은" required style="flex:1;">
-                  <button type="button" class="btn-sm-outline" id="btn-gen-random-name-edit" style="white-space:nowrap; padding:0 10px; font-size:0.75rem; background:#f0fdf4; border-color:#bbf7d0; color:#15803d;">🎲 랜덤 생성</button>
+                  <input type="text" id="edit-prof-name" placeholder="홍길동 / 행복한자취러102" required style="flex:1;">
+                  <button type="button" class="btn-sm-outline" id="btn-gen-random-name-edit" onclick="window.generateRandomNameEdit && window.generateRandomNameEdit()" style="white-space:nowrap; padding:0 10px; font-size:0.75rem; background:#f0fdf4; border-color:#bbf7d0; color:#15803d;">🎲 랜덤 생성</button>
                 </div>
               </div>
               <div class="form-row-2">
@@ -1089,6 +1045,69 @@
         landing.style.pointerEvents = 'auto';
       }
     };
+
+    window.GLOSSARY_DB = [
+      {
+        term: '근저당 (융자)',
+        desc: '집주인이 집을 담보로 은행 등에서 대출받아 설정한 채권 권리입니다.\n등기부등본 \'을구\'에서 채권최고액(보통 대출금의 120%)을 확인할 수 있으며, (근저당 + 내 보증금) ÷ 집 시세 ≦ 70% 이하여야 안전합니다.'
+      },
+      {
+        term: '확정일자',
+        desc: '계약서 여백에 관할 주민센터나 인터넷등기소가 계약 체결 일자를 확인해 주는 도장입니다.\n이사 당일 전입신고와 함께 확정일자를 받아두셔야 향후 집이 경매로 넘어가도 보증금을 우선하여 변제받을 권리(우선변제권)가 발생합니다.'
+      },
+      {
+        term: '전입신고',
+        desc: '새로운 거주지에 입주 후 14일 이내에 주소지 변경 사실을 시·군·구 행정복지센터에 등록하는 절차입니다.\n전입신고를 마치면 신청 익일(다음 날) 0시부터 세입자로서 대항력이 발생합니다.'
+      },
+      {
+        term: '대항력',
+        desc: '제3자(새로운 집주인, 경매 낙찰자 등)에게 임차권의 효력을 주장할 수 있는 법적 권리입니다.\n집이 매매되거나 경매로 넘어가더라도 계약 기간 동안 거주할 수 있고 보증금을 전액 돌려받을 때까지 집을 비워주지 않아도 되는 강력한 권리입니다.'
+      },
+      {
+        term: '가계약금',
+        desc: '정식 본계약 체결 전 매물을 선점하기 위해 미리 송금하는 소액의 돈입니다.\n사전에 "대출 미승인 시 가계약금 전액 반환" 조항을 문자로 합의하지 않고 단순 변심으로 파기하면 민법상 돌려받기 어려울 수 있습니다.'
+      },
+      {
+        term: '특약사항',
+        desc: '임대차 계약서 하단에 집주인과 세입자가 별도로 합의하여 기재하는 추가 약정 조건입니다.\n예: "대출 불승인 시 계약금 전액 즉시 반환", "입주 전 보일러 및 창틀 수리 완료", "전입신고 당일까지 등기부상 새로운 근저당 설정 금지" 등'
+      },
+      {
+        term: '묵시적 갱신',
+        desc: '계약 만료 2개월~6개월 전까지 집주인과 세입자 모두 연장이나 해지에 대해 아무 언급이 없었다면, 이전 계약과 동일한 조건으로 2년 동안 계약이 자동 연장되는 제도입니다.'
+      },
+      {
+        term: '전세보증보험 (HUG / SGI / HF)',
+        desc: '계약 만료 후 집주인이 보증금을 돌려주지 못할 때, 보증기관(HUG 주택도시보증공사 등)이 세입자에게 보증금을 먼저 대신 반환해 주는 세입자 보호 보증 상품입니다.'
+      },
+      {
+        term: '등기부등본 (갑구 / 을구)',
+        desc: '부동산의 소유권 및 대출 상태 등 권리관계를 담은 국가 공식 문서입니다.\n• 표제부: 집의 위치, 구조, 면적\n• 갑구: 소유자(집주인) 이름 및 가압류/경매 여부\n• 을구: 집주인의 빚(근저당) 및 담보 대출 상태'
+      },
+      {
+        term: '중개수수료 (복비)',
+        desc: '부동산 거래 시 공인중개사에게 지불하는 법정 수수료입니다.\n거래 금액과 주택 형태에 따라 상한 요율이 법으로 정해져 있으며, 잔금 지급 및 입주 당일 입금 후 현금영수증을 받으시면 세액공제 혜택을 받으실 수 있습니다.'
+      },
+      {
+        term: '보증금',
+        desc: '집을 빌려 쓰는 대가로 임대인에게 맡겨 두었다가 계약 기간이 끝난 후 이사 나갈 때 전액 돌려받는 목돈입니다.'
+      },
+      {
+        term: '원상복구 의무',
+        desc: '임대차 계약 종료 후 세입자의 귀책 사유로 파손되거나 훼손된 시설물을 원래 상태로 돌려놓아야 하는 의무입니다.\n단, 세월에 따른 자연스러운 시설 노후화(벽지 색바램 등)는 세입자 부담이 아닙니다.'
+      },
+      {
+        term: '반전세 (보증부 월세)',
+        desc: '전세 보증금의 일부를 낮추는 대신, 부족한 액수에 맞춰 매달 일정 금액의 월세를 지급하는 중간 형태의 주거 계약 방식입니다.'
+      },
+      {
+        term: '장기수선충당금',
+        desc: '아파트나 오피스텔 등 공동주택의 엘리베이터, 외벽 수리 등 주요 시설 교체를 위해 매달 관리비에 합산되어 징수되는 기금입니다.\n임차인이 거주 기간 동안 대납했다가 이사 시 집주인에게 청구하여 돌려받습니다.'
+      },
+      {
+        term: '우선변제권',
+        desc: '대항요건(주택 인도 + 전입신고)과 계약서상 확정일자를 모두 갖춘 세입자가, 집이 경매나 공매로 넘어가더라도 후순위 권리자보다 보증금을 먼저 변제받을 수 있는 권리입니다.'
+      }
+    ];
 
     window.renderGlossaryList = function(filter) {
       var listContainer = document.getElementById('glossary-list');

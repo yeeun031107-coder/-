@@ -628,7 +628,7 @@ button {
   margin-bottom: 6px;
 }
 
-/* PROPERTY RECORD TABS (TAB 3 USER PROPERTY LOGS) */
+/* PROPERTY RECORD CARDS (TAB 3 USER PROPERTY LOGS) */
 .property-tab-bar {
   display: flex;
   gap: 6px;
@@ -646,6 +646,7 @@ button {
   color: var(--text-sub);
   cursor: pointer;
   white-space: nowrap;
+  border-radius: 8px;
 }
 .property-tab-btn.active {
   background: var(--primary);
@@ -661,19 +662,108 @@ button {
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
+  border-radius: 8px;
+}
+
+.prop-record-card {
+  background: #ffffff;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  overflow: hidden;
+  transition: all 0.2s ease;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+}
+.prop-card-header {
+  padding: 12px 14px;
+  background: #ffffff;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  user-select: none;
+  transition: background 0.15s ease;
+}
+.prop-card-header:hover {
+  background: #f8fafc;
+}
+.prop-record-card.open .prop-card-header {
+  background: #f0fdf4;
+  border-bottom: 1px solid #bbf7d0;
+}
+.prop-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.prop-title-text {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 0;
+}
+.prop-sub-text {
+  font-size: 0.73rem;
+  color: var(--text-sub);
+  margin: 0;
+}
+.prop-status-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.prop-card-body {
+  padding: 14px;
+  display: none;
+  background: #ffffff;
+}
+.prop-record-card.open .prop-card-body {
+  display: block;
 }
 
 .prop-photo-preview-grid {
   display: flex;
-  gap: 6px;
+  gap: 8px;
   flex-wrap: wrap;
-  margin-top: 6px;
+  margin-top: 8px;
 }
-.prop-photo-img {
-  width: 70px;
-  height: 70px;
-  object-fit: cover;
+.photo-thumb-wrapper {
+  position: relative;
+  width: 76px;
+  height: 76px;
+  border-radius: 10px !important;
+  overflow: hidden;
   border: 1px solid var(--border-color);
+  flex-shrink: 0;
+  display: inline-block;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+}
+.photo-thumb-wrapper img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.btn-del-photo {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50% !important;
+  background: rgba(220, 38, 38, 0.9);
+  color: #ffffff;
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 10;
+  transition: transform 0.15s ease, background 0.15s ease;
+  padding: 0;
+}
+.btn-del-photo:hover {
+  background: #dc2626;
+  transform: scale(1.15);
 }
 
 .checklist-container {

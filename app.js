@@ -229,6 +229,7 @@ document.addEventListener('DOMContentLoaded', () => {
     { term: '반전세', desc: '전세와 월세가 섞인 형태입니다. 월세보다는 보증금을 훨씬 많이 내고, 대신 매달 내는 월세를 확 줄인 형태를 말합니다.' },
     { term: '신탁등기', desc: '소유권이 신탁회사로 넘어가 있는 매물로, 신탁회사 서면 동의 없는 계약은 무효가 됩니다.' }
   ];
+  window.GLOSSARY_DB = GLOSSARY_DB;
 
   // --- TAB NAVIGATION ---
   const navTabs = document.querySelectorAll('.bottom-nav .nav-tab');
@@ -592,133 +593,351 @@ document.addEventListener('DOMContentLoaded', () => {
     return state.properties.find(p => p.id === state.activePropId) || state.properties[0];
   }
 
-  function renderPropertyTabs() {
-    if (!propertyTabBar) return;
-    propertyTabBar.innerHTML = '';
-    state.properties.forEach(p => {
-      const btn = document.createElement('button');
-      btn.className = `property-tab-btn ${p.id === state.activePropId ? 'active' : ''}`;
-      btn.textContent = p.name || `매물 ${p.id}`;
-      btn.addEventListener('click', () => {
-        state.activePropId = p.id;
-        renderPropertyTabs();
-        renderActivePropertyDetails();
+  function addNewPropertyCard() {
+    const newId = Date.now();
+    const newNum = state.properties.length + 1;
+    const newProp = {
+      id: newId,
+      name: `매물 ${newNum}`,
+      address: '',
+      features: '',
+      photos: [],
+      checklist: DEFAULT_CHECKLIST.map(item => ({ ...item, checked: false, memo: '' }))
+    };
+    state.properties.push(newProp);
+    state.activePropId = newId;
+    state.expandedPropId = newId;
+    saveAccountData();
+    renderPropertyCardsSection();
+    showToast(`✨ 새 매물 (매물 ${newNum})이 추가되었습니다.`);
+  }
+  window.addNewPropertyCard = addNewPropertyCard;
+
+  function renderPropertyCardsSection() {
+    const container = document.getElementById('property-cards-container');
+    if (!container) return;
+    container.innerHTML = '';
+
+    if (!state.properties || state.properties.length === 0) {
+      state.properties = [
+        {
+          id: 1,
+          name: '매물 1',
+          address: '',
+          features: '',
+          photos: [],
+          checklist: DEFAULT_CHECKLIST.map(item => ({ ...item, checked: false, memo: '' }))
+        }
+      ];
+    }
+
+    state.properties.forEach((prop, propIndex) => {
+      const checkedCount = prop.checklist ? prop.checklist.filter(item => item.checked).length : 0;
+      const totalCount = prop.checklist ? prop.checklist.length : 0;
+      const photoCount = prop.photos ? prop.photos.length : 0;
+      const isExpanded = state.expandedPropId === prop.id;
+
+      const card = document.createElement('div');
+      card.className = `collapsible-card prop-record-card ${isExpanded ? 'open' : ''}`;
+      card.innerHTML = `
+        <div class="collapsible-card-header prop-card-header" data-prop-id="${prop.id}">
+          <div class="prop-title-group">
+            <h4 class="prop-title-text">🏢 ${prop.name || `매물 ${propIndex + 1}`}</h4>
+            <p class="prop-sub-text">${prop.address ? prop.address : '주소 미입력 (탭하여 작성)'}</p>
+          </div>
+          <div class="prop-status-group">
+            <span class="score-status-badge ${checkedCount === totalCount && totalCount > 0 ? 'green' : 'yellow'}">
+              🟢 점검 ${checkedCount}/${totalCount}
+            </span>
+            ${photoCount > 0 ? `<span class="score-status-badge blue" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe;">📷 사진 ${photoCount}장</span>` : ''}
+            <i data-lucide="${isExpanded ? 'chevron-up' : 'chevron-down'}" style="width:16px; height:16px; color:var(--text-sub);"></i>
+          </div>
+        </div>
+        <div class="collapsible-card-body prop-card-body">
+          <div class="form-group">
+            <label>매물 이름</label>
+            <input type="text" class="custom-input-prop-name" value="${prop.name || ''}" placeholder="예: 신수동 채광 원룸 302호">
+          </div>
+
+          <div class="form-group">
+            <label>매물 주소</label>
+            <div style="display:flex; gap:6px;">
+              <input type="text" class="custom-input-prop-address" value="${prop.address || ''}" placeholder="예: 서울시 마포구 신수동 100-1" style="flex:1;">
+              <button type="button" class="btn-sm-outline btn-search-map-single" style="white-space:nowrap; background:#f0fdf4; border-color:#bbf7d0; color:#15803d; font-size:0.75rem; padding:0 10px;">
+                🗺️ 카카오맵 지도 보기
+              </button>
+            </div>
+            <div class="map-preview-box hidden map-container-single" style="width:100%; height:180px; border-radius:12px; margin-top:8px; border:1px solid #cbd5e1; overflow:hidden;"></div>
+          </div>
+
+          <div class="form-group">
+            <label>매물 특징 & 메모</label>
+            <textarea class="custom-input-prop-features" rows="2" placeholder="예: 채광 우수, 보증금 8천/월세 45, 관리비 5만원">${prop.features || ''}</textarea>
+          </div>
+
+          <!-- Photos Upload Section -->
+          <div class="form-group">
+            <label>매물 사진 첨부 (개별 삭제 가능)</label>
+            <div class="file-upload-box upload-box-single" style="cursor:pointer;">
+              <input type="file" class="input-photos-single" accept="image/*" multiple style="display:none;">
+              <div class="upload-icon-label">
+                <i data-lucide="image" style="width:24px; height:24px; color:var(--primary);"></i>
+                <span>사진 추가하기 (여러 장 선택 가능)</span>
+              </div>
+            </div>
+            <div class="prop-photo-preview-grid photo-gallery-single"></div>
+          </div>
+
+          <hr style="margin:14px 0; border:none; border-top:1px solid var(--border-light);">
+
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <h4 style="font-size:0.85rem; font-weight:700; color:#0f172a;">체크리스트</h4>
+            <button type="button" class="btn-sm-outline btn-add-custom-single"><i data-lucide="plus" style="width:12px;"></i> 항목 추가</button>
+          </div>
+
+          <div class="checklist-container checklist-single"></div>
+
+          <div style="margin-top:16px; display:flex; justify-content:flex-end;">
+            <button type="button" class="btn-sm-danger btn-delete-prop-single"><i data-lucide="trash-2" style="width:12px;"></i> 매물 삭제</button>
+          </div>
+        </div>
+      `;
+
+      // 1. Header click to toggle preview/expanded
+      const header = card.querySelector('.prop-card-header');
+      header.addEventListener('click', () => {
+        if (state.expandedPropId === prop.id) {
+          state.expandedPropId = null;
+        } else {
+          state.expandedPropId = prop.id;
+          state.activePropId = prop.id;
+        }
+        renderPropertyCardsSection();
       });
-      propertyTabBar.appendChild(btn);
+
+      // 2. Bind inputs if expanded
+      if (isExpanded) {
+        const inputName = card.querySelector('.custom-input-prop-name');
+        if (inputName) {
+          inputName.addEventListener('input', (e) => {
+            prop.name = e.target.value;
+            const titleEl = card.querySelector('.prop-title-text');
+            if (titleEl) titleEl.textContent = `🏢 ${prop.name || '매물'}`;
+            saveAccountData();
+          });
+        }
+
+        const inputAddress = card.querySelector('.custom-input-prop-address');
+        if (inputAddress) {
+          inputAddress.addEventListener('input', (e) => {
+            prop.address = e.target.value;
+            const subEl = card.querySelector('.prop-sub-text');
+            if (subEl) subEl.textContent = prop.address || '주소 미입력 (탭하여 작성)';
+            saveAccountData();
+          });
+        }
+
+        const inputFeatures = card.querySelector('.custom-input-prop-features');
+        if (inputFeatures) {
+          inputFeatures.addEventListener('input', (e) => {
+            prop.features = e.target.value;
+            saveAccountData();
+          });
+        }
+
+        // 3. Map search
+        const btnMap = card.querySelector('.btn-search-map-single');
+        const mapBox = card.querySelector('.map-container-single');
+        if (btnMap && mapBox) {
+          btnMap.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const addr = prop.address || inputAddress?.value;
+            if (!addr) {
+              showToast('매물 주소를 입력해주세요.');
+              return;
+            }
+            mapBox.classList.remove('hidden');
+            mapBox.innerHTML = `<iframe width="100%" height="100%" frameborder="0" src="https://m.map.kakao.com/actions/searchView?q=${encodeURIComponent(addr)}" style="border:0;"></iframe>`;
+            showToast('🗺️ 카카오맵 지도를 불러왔습니다.');
+          });
+        }
+
+        // 4. Photos upload & per-photo delete
+        const uploadBox = card.querySelector('.upload-box-single');
+        const fileInput = card.querySelector('.input-photos-single');
+        const gallery = card.querySelector('.photo-gallery-single');
+
+        if (uploadBox && fileInput) {
+          uploadBox.addEventListener('click', (e) => {
+            e.stopPropagation();
+            fileInput.click();
+          });
+          fileInput.addEventListener('change', (e) => {
+            const files = Array.from(e.target.files);
+            files.forEach(file => {
+              const reader = new FileReader();
+              reader.onload = (evt) => {
+                prop.photos.push(evt.target.result);
+                saveAccountData();
+                renderPropertyCardsSection();
+              };
+              reader.readAsDataURL(file);
+            });
+            showToast(`${files.length}장의 매물 사진이 추가되었습니다.`);
+          });
+        }
+
+        // Render photo gallery with PER-PHOTO DELETE BUTTON
+        if (gallery) {
+          gallery.innerHTML = '';
+          prop.photos.forEach((src, photoIdx) => {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'photo-thumb-wrapper';
+            wrapper.innerHTML = `
+              <img src="${src}" alt="매물 사진 ${photoIdx+1}">
+              <button type="button" class="btn-del-photo" data-idx="${photoIdx}" title="사진 삭제">
+                <i data-lucide="x" style="width:12px; height:12px;"></i>
+              </button>
+            `;
+            const delBtn = wrapper.querySelector('.btn-del-photo');
+            if (delBtn) {
+              delBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                prop.photos.splice(photoIdx, 1);
+                saveAccountData();
+                renderPropertyCardsSection();
+                showToast('📷 사진이 삭제되었습니다.');
+              });
+            }
+            gallery.appendChild(wrapper);
+          });
+        }
+
+        // 5. Checklist single render
+        const chkContainer = card.querySelector('.checklist-single');
+        if (chkContainer && prop.checklist) {
+          chkContainer.innerHTML = '';
+          prop.checklist.forEach(item => {
+            const row = document.createElement('div');
+            row.className = `chk-row ${item.checked ? 'completed' : ''}`;
+            row.innerHTML = `
+              <div class="chk-header-row">
+                <label class="chk-checkbox-label">
+                  <input type="checkbox" ${item.checked ? 'checked' : ''} class="chk-custom-checkbox">
+                  <span class="chk-title">${item.title}</span>
+                </label>
+                <span class="chk-badge ${item.checked ? 'checked' : ''}">${item.checked ? '✅ 점검완료' : '🟢 점검필수'}</span>
+              </div>
+              <p class="chk-desc">${item.desc}</p>
+
+              ${item.script ? `
+                <button type="button" class="btn-toggle-script">💬 중개사 현장 대화 꿀팁 스크립트 보기 <i data-lucide="chevron-down" style="width:12px;"></i></button>
+                <div class="script-box">${item.script}</div>
+              ` : ''}
+
+              <div class="chk-memo-box">
+                <label><i data-lucide="edit-2" style="width:12px;"></i> 현장 점검 메모</label>
+                <input type="text" class="custom-input-chk-memo" value="${item.memo || ''}" placeholder="예: 수압 양호함, 창틀 결로 약간 있음">
+              </div>
+            `;
+
+            const cb = row.querySelector('.chk-custom-checkbox');
+            if (cb) {
+              cb.addEventListener('change', (e) => {
+                item.checked = e.target.checked;
+                row.classList.toggle('completed', item.checked);
+                saveAccountData();
+                const statusBadge = card.querySelector('.prop-status-group .score-status-badge');
+                const checkedCountNow = prop.checklist.filter(c => c.checked).length;
+                if (statusBadge) {
+                  statusBadge.textContent = `🟢 점검 ${checkedCountNow}/${prop.checklist.length}`;
+                  statusBadge.className = `score-status-badge ${checkedCountNow === prop.checklist.length ? 'green' : 'yellow'}`;
+                }
+              });
+            }
+
+            const memoInput = row.querySelector('.custom-input-chk-memo');
+            if (memoInput) {
+              memoInput.addEventListener('input', (e) => {
+                item.memo = e.target.value;
+                saveAccountData();
+              });
+            }
+
+            const toggleBtn = row.querySelector('.btn-toggle-script');
+            if (toggleBtn) {
+              toggleBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                row.classList.toggle('open');
+              });
+            }
+
+            chkContainer.appendChild(row);
+          });
+        }
+
+        // Add custom item
+        const btnAddCustom = card.querySelector('.btn-add-custom-single');
+        if (btnAddCustom) {
+          btnAddCustom.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const title = prompt('추가할 체크리스트 항목명을 입력하세요:', '관리사무소 확인 및 가스관 점검');
+            if (title) {
+              prop.checklist.push({
+                id: `custom_${Date.now()}`,
+                title,
+                desc: '사용자 추가 체크 항목',
+                script: `💬 "중개사님, ${title} 관련해서 확인 부탁드립니다."`,
+                checked: false,
+                memo: ''
+              });
+              saveAccountData();
+              renderPropertyCardsSection();
+              showToast('새 체크 항목이 추가되었습니다.');
+            }
+          });
+        }
+
+        // Delete property card
+        const btnDelProp = card.querySelector('.btn-delete-prop-single');
+        if (btnDelProp) {
+          btnDelProp.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (confirm(`'${prop.name || '현재 매물'}' 기록을 정말로 삭제하시겠습니까?`)) {
+              state.properties = state.properties.filter(p => p.id !== prop.id);
+              if (state.properties.length === 0) {
+                state.properties = [
+                  {
+                    id: 1,
+                    name: '매물 1',
+                    address: '',
+                    features: '',
+                    photos: [],
+                    checklist: DEFAULT_CHECKLIST.map(item => ({ ...item, checked: false, memo: '' }))
+                  }
+                ];
+              }
+              state.expandedPropId = state.properties[0].id;
+              saveAccountData();
+              renderPropertyCardsSection();
+              showToast('매물 기록이 삭제되었습니다.');
+            }
+          });
+        }
+      }
+
+      container.appendChild(card);
     });
 
-    const btnAdd = document.createElement('button');
-    btnAdd.className = 'btn-add-property-tab';
-    btnAdd.innerHTML = '+ 매물 추가';
-    btnAdd.addEventListener('click', () => {
-      const newId = Date.now();
-      const newNum = state.properties.length + 1;
-      const newProp = {
-        id: newId,
-        name: `매물 ${newNum}`,
-        address: '',
-        features: '',
-        photos: [],
-        checklist: DEFAULT_CHECKLIST.map(item => ({ ...item, checked: false, memo: '' }))
-      };
-      state.properties.push(newProp);
-      state.activePropId = newId;
-      renderPropertyTabs();
-      renderActivePropertyDetails();
-      showToast(`새 매물 (매물 ${newNum})이 추가되었습니다.`);
-    });
-    propertyTabBar.appendChild(btnAdd);
+    if (window.lucide) lucide.createIcons();
+  }
+
+  function renderPropertyTabs() {
+    renderPropertyCardsSection();
   }
 
   function renderActivePropertyDetails() {
-    const prop = getActiveProperty();
-    if (!prop) return;
-
-    if (propNameInput) propNameInput.value = prop.name || '';
-    if (propAddressInput) propAddressInput.value = prop.address || '';
-    if (propFeaturesInput) propFeaturesInput.value = prop.features || '';
-
-    if (propPhotoGallery) {
-      propPhotoGallery.innerHTML = '';
-      prop.photos.forEach(src => {
-        const img = document.createElement('img');
-        img.src = src;
-        img.className = 'prop-photo-img';
-        propPhotoGallery.appendChild(img);
-      });
-    }
-
-    renderChecklist(prop);
-  }
-
-  if (btnDeleteProperty) {
-    btnDeleteProperty.addEventListener('click', () => {
-      const prop = getActiveProperty();
-      if (!prop) return;
-
-      if (confirm(`'${prop.name || '현재 매물'}' 기록을 정말로 삭제하시겠습니까?`)) {
-        if (state.properties.length <= 1) {
-          state.properties[0] = {
-            id: 1,
-            name: '매물 1',
-            address: '',
-            features: '',
-            photos: [],
-            checklist: DEFAULT_CHECKLIST.map(item => ({ ...item, checked: false, memo: '' }))
-          };
-        } else {
-          state.properties = state.properties.filter(p => p.id !== prop.id);
-          state.activePropId = state.properties[0].id;
-        }
-        renderPropertyTabs();
-        renderActivePropertyDetails();
-        showToast('매물 기록이 삭제되었습니다.');
-      }
-    });
-  }
-
-  if (propNameInput) {
-    propNameInput.addEventListener('input', (e) => {
-      const prop = getActiveProperty();
-      if (prop) {
-        prop.name = e.target.value;
-        const activeTabBtn = propertyTabBar?.querySelector(`.property-tab-btn.active`);
-        if (activeTabBtn) activeTabBtn.textContent = prop.name || '매물';
-      }
-    });
-  }
-
-  if (propAddressInput) {
-    propAddressInput.addEventListener('input', (e) => {
-      const prop = getActiveProperty();
-      if (prop) prop.address = e.target.value;
-    });
-  }
-
-  if (propFeaturesInput) {
-    propFeaturesInput.addEventListener('input', (e) => {
-      const prop = getActiveProperty();
-      if (prop) prop.features = e.target.value;
-    });
-  }
-
-  if (propPhotoUploadBox && inputPropPhotos) {
-    propPhotoUploadBox.addEventListener('click', () => inputPropPhotos.click());
-    inputPropPhotos.addEventListener('change', (e) => {
-      const files = Array.from(e.target.files);
-      const prop = getActiveProperty();
-      if (!prop) return;
-
-      files.forEach(file => {
-        const reader = new FileReader();
-        reader.onload = (event) => {
-          prop.photos.push(event.target.result);
-          renderActivePropertyDetails();
-        };
-        reader.readAsDataURL(file);
-      });
-      showToast(`${files.length}장의 매물 사진이 추가되었습니다.`);
-    });
+    renderPropertyCardsSection();
   }
 
   function renderChecklist(prop) {
@@ -1394,7 +1613,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!listContainer) return;
     listContainer.innerHTML = '';
     const searchKey = (filter || '').trim().toLowerCase();
-    const filtered = GLOSSARY_DB.filter(g => 
+    const db = window.GLOSSARY_DB || GLOSSARY_DB || [];
+    const filtered = db.filter(g => 
       !searchKey || g.term.toLowerCase().includes(searchKey) || g.desc.toLowerCase().includes(searchKey)
     );
 
@@ -1417,7 +1637,6 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   window.renderGlossaryList = renderGlossaryList;
-  window.GLOSSARY_DB = GLOSSARY_DB;
 
   // --- TOAST ---
   function showToast(msg) {
@@ -1746,21 +1965,33 @@ document.addEventListener('DOMContentLoaded', () => {
   const onboardProfIncome = document.getElementById('onboard-prof-income');
   const onboardProfJob = document.getElementById('onboard-prof-job');
 
-  const btnGenRandomNameOnboard = document.getElementById('btn-gen-random-name-onboard');
-  const btnGenRandomNameEdit = document.getElementById('btn-gen-random-name-edit');
+  window.generateUniqueHousingNickname = generateUniqueHousingNickname;
 
-  if (btnGenRandomNameOnboard && onboardProfName) {
-    btnGenRandomNameOnboard.addEventListener('click', () => {
-      onboardProfName.value = generateUniqueHousingNickname();
+  function generateRandomNameEdit() {
+    const editInput = document.getElementById('edit-prof-name');
+    if (editInput) {
+      editInput.value = generateUniqueHousingNickname();
       showToast('🎲 랜덤 주거 닉네임이 생성되었습니다!');
-    });
+    }
   }
 
-  if (btnGenRandomNameEdit && editProfName) {
-    btnGenRandomNameEdit.addEventListener('click', () => {
-      editProfName.value = generateUniqueHousingNickname();
+  function generateRandomNameOnboard() {
+    const onboardInput = document.getElementById('onboard-prof-name');
+    if (onboardInput) {
+      onboardInput.value = generateUniqueHousingNickname();
       showToast('🎲 랜덤 주거 닉네임이 생성되었습니다!');
-    });
+    }
+  }
+
+  window.generateRandomNameEdit = generateRandomNameEdit;
+  window.generateRandomNameOnboard = generateRandomNameOnboard;
+
+  if (btnGenRandomNameOnboard) {
+    btnGenRandomNameOnboard.addEventListener('click', generateRandomNameOnboard);
+  }
+
+  if (btnGenRandomNameEdit) {
+    btnGenRandomNameEdit.addEventListener('click', generateRandomNameEdit);
   }
 
   function checkAndTriggerOnboardingProfile(user) {
@@ -2116,7 +2347,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const code = urlParams.get('code');
 
   if (activeSession || code) {
-    const u = activeSession || { email: 'kakao_user@zipgigi.com', name: '황예은 님', isSocial: true };
+    const u = activeSession || { email: 'kakao_user@zipgigi.com', name: '홍길동 님', isSocial: true };
     localStorage.setItem('zipgigi_active_user', JSON.stringify(u));
     if (code) window.history.replaceState({}, document.title, window.location.pathname);
     enterMainAppShell(u);
