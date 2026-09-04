@@ -42,11 +42,30 @@ document.addEventListener('DOMContentLoaded', () => {
     localStorage.setItem('zipgigi_users_db', JSON.stringify(users));
   }
 
+  // --- INTERNATIONAL AGE CALCULATOR ENGINE ---
+  function calculateInternationalAge(birthdateStr) {
+    if (!birthdateStr) return 26;
+    const birthDate = new Date(birthdateStr);
+    if (isNaN(birthDate.getTime())) return 26;
+    const today = new Date();
+    let age = today.getFullYear() - birthDate.getFullYear();
+    const monthDiff = today.getMonth() - birthDate.getMonth();
+    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
+      age--;
+    }
+    return Math.max(0, age);
+  }
+  window.calculateInternationalAge = calculateInternationalAge;
+
+  const nowInit = new Date();
+  const initialTodayStr = `${nowInit.getFullYear()}-${String(nowInit.getMonth() + 1).padStart(2, '0')}-${String(nowInit.getDate()).padStart(2, '0')}`;
+
   // --- STATE ---
   const state = {
     user: {
       name: '홍길동',
-      age: 26,
+      birthdate: '1999-01-15',
+      age: calculateInternationalAge('1999-01-15'),
       isHead: true,
       income: 3200,
       jobText: '직장인 (중소기업)',
@@ -55,9 +74,9 @@ document.addEventListener('DOMContentLoaded', () => {
     },
     activeTab: 'tab-guide',
     contractType: 'monthly',
-    calendarYear: 2026,
-    calendarMonth: 6, // July 2026
-    selectedDate: '2026-07-27',
+    calendarYear: nowInit.getFullYear(),
+    calendarMonth: nowInit.getMonth(),
+    selectedDate: initialTodayStr,
     calendarEvents: {},
     activePropId: 1,
     properties: [
@@ -460,6 +479,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
   // --- TAB 3: CALENDAR & PROPERTY LOGS ---
+  const PRESET_COLORS = ['pink', 'blue', 'green', 'orange', 'purple', 'red'];
+
+  function getColorClass(evt, idx) {
+    if (typeof evt === 'object' && evt && evt.color) return evt.color;
+    return PRESET_COLORS[idx % PRESET_COLORS.length];
+  }
+
+  function getEventTitle(evt) {
+    if (typeof evt === 'object' && evt && evt.text) return evt.text;
+    return String(evt || '');
+  }
+
   const calMonthTitle = document.getElementById('cal-month-title');
   const calGridDays = document.getElementById('calendar-grid-days');
   const selectedDateText = document.getElementById('selected-date-text');
@@ -477,25 +508,59 @@ document.addEventListener('DOMContentLoaded', () => {
 
     calGridDays.innerHTML = '';
 
+    // Empty lead cells
     for (let i = 0; i < firstDayIndex; i++) {
       const blank = document.createElement('div');
       blank.className = 'cal-day empty';
       calGridDays.appendChild(blank);
     }
 
+    const todayDateStr = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`;
+
     for (let day = 1; day <= totalDays; day++) {
       const cell = document.createElement('div');
+      const dateObj = new Date(year, month, day);
+      const dayOfWeek = dateObj.getDay(); // 0: Sun, 6: Sat
       const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+
       cell.className = 'cal-day';
-      if (dateStr === '2026-07-27') cell.classList.add('today');
+      if (dayOfWeek === 0) cell.classList.add('sun');
+      if (dayOfWeek === 6) cell.classList.add('sat');
+      if (dateStr === todayDateStr) cell.classList.add('today');
       if (dateStr === state.selectedDate) cell.classList.add('selected');
 
-      cell.innerHTML = `<span>${day}</span>`;
-      if (state.calendarEvents[dateStr] && state.calendarEvents[dateStr].length > 0) {
-        const dot = document.createElement('div');
-        dot.className = 'event-dot';
-        cell.appendChild(dot);
+      // Date Header (Number)
+      const dayHeader = document.createElement('div');
+      dayHeader.className = 'cal-day-header';
+      dayHeader.innerHTML = `<span class="day-num">${day}</span>`;
+      cell.appendChild(dayHeader);
+
+      // Render Event Pills Container (Matching User Reference Image)
+      const eventsContainer = document.createElement('div');
+      eventsContainer.className = 'cal-event-pills-container';
+
+      const events = state.calendarEvents[dateStr] || [];
+      const maxDisplayPills = 2;
+
+      events.slice(0, maxDisplayPills).forEach((evt, idx) => {
+        const title = getEventTitle(evt);
+        const colorClass = getColorClass(evt, idx);
+
+        const pill = document.createElement('span');
+        pill.className = `cal-event-pill ${colorClass}`;
+        pill.textContent = title;
+        pill.title = title;
+        eventsContainer.appendChild(pill);
+      });
+
+      if (events.length > maxDisplayPills) {
+        const moreTag = document.createElement('div');
+        moreTag.className = 'cal-event-more';
+        moreTag.textContent = `+${events.length - maxDisplayPills}개`;
+        eventsContainer.appendChild(moreTag);
       }
+
+      cell.appendChild(eventsContainer);
 
       cell.addEventListener('click', () => {
         state.selectedDate = dateStr;
@@ -515,20 +580,27 @@ document.addEventListener('DOMContentLoaded', () => {
     eventsListContainer.innerHTML = '';
 
     if (events.length === 0) {
-      eventsListContainer.innerHTML = `<p class="no-events">등록된 일정이 없습니다.</p>`;
+      eventsListContainer.innerHTML = `<p class="no-events" style="color:var(--text-sub); font-size:0.78rem; text-align:center; padding:12px 0;">등록된 일정이 없습니다.</p>`;
       return;
     }
 
     events.forEach((evt, idx) => {
+      const title = getEventTitle(evt);
+      const colorClass = getColorClass(evt, idx);
+
       const item = document.createElement('div');
-      item.className = 'event-item';
+      item.className = 'event-item-card';
       item.innerHTML = `
-        <span>📌 ${evt}</span>
-        <button class="btn-del-event" data-idx="${idx}">삭제</button>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span class="cal-event-pill ${colorClass}" style="padding:3px 8px; font-size:0.72rem; display:inline-block;">📌 일정</span>
+          <span style="font-size:0.8rem; font-weight:700; color:#0f172a;">${title.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</span>
+        </div>
+        <button type="button" class="btn-sm-danger btn-del-event-item" data-idx="${idx}" style="padding:4px 8px; font-size:0.7rem; border-radius:6px;">삭제</button>
       `;
 
-      item.querySelector('.btn-del-event').addEventListener('click', () => {
+      item.querySelector('.btn-del-event-item').addEventListener('click', () => {
         state.calendarEvents[state.selectedDate].splice(idx, 1);
+        saveAccountData();
         renderCalendar();
         renderEvents();
         showToast('일정이 삭제되었습니다.');
@@ -558,17 +630,29 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  window.goToToday = function() {
+    const now = new Date();
+    state.calendarYear = now.getFullYear();
+    state.calendarMonth = now.getMonth();
+    state.selectedDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    renderCalendar();
+    renderEvents();
+    showToast('📅 오늘 날짜로 이동했습니다.');
+  };
+
   if (btnAddEvent) {
     btnAddEvent.addEventListener('click', () => {
-      const text = prompt(`${state.selectedDate} 날짜에 추가할 일정을 입력하세요:`, '');
-      if (text) {
+      const text = prompt(`${state.selectedDate} 날짜에 추가할 일정을 입력하세요:\n(예: 매물 방문, 계약금 입금, 전입신고)`, '');
+      if (text && text.trim()) {
         if (!state.calendarEvents[state.selectedDate]) {
           state.calendarEvents[state.selectedDate] = [];
         }
-        state.calendarEvents[state.selectedDate].push(text);
+        const color = PRESET_COLORS[state.calendarEvents[state.selectedDate].length % PRESET_COLORS.length];
+        state.calendarEvents[state.selectedDate].push({ text: text.trim(), color });
+        saveAccountData();
         renderCalendar();
         renderEvents();
-        showToast('일정이 추가되었습니다.');
+        showToast('🎉 새로운 일정이 등록되었습니다!');
       }
     });
   }
@@ -1111,26 +1195,77 @@ document.addEventListener('DOMContentLoaded', () => {
   function getLocalSmartAIReply(text) {
     const msg = (text || '').toLowerCase();
 
-    if (msg.includes('전입신고') || msg.includes('확정일자') || msg.includes('대항력')) {
-      return `⏰ **전입신고와 확정일자 (보증금 사수 필수!)**\n\n1. **신청 시기**: 이사 당일 잔금을 치르자마자 즉시 주민센터 방문 또는 정부24 온라인 신청하세요.\n2. **대항력 시점**: 전입신고를 마치면 **다음 날 0시(자정)**부터 대항력이 생깁니다.\n3. **우선변제권**: 전입신고 + 확정일자를 받으면 경매 시 보증금을 후순위 빚보다 먼저 받습니다.\n4. **핵심 주의점**: 이사 익일까지 등기부에 새 근저당 대출이 들어오지 않는지 꼭 재열람하세요!`;
-    }
-    if (msg.includes('가계약금') || msg.includes('돌려받') || msg.includes('파기')) {
-      return `💡 **가계약금 반환 및 계약 취소 가이드**\n\n1. **기본 원칙**: 가계약 체결 시 "대출 미승인 시 가계약금 전액 반환" 특약을 사전에 구두/문자로 합의하지 않았다면 민법상 포기 처리될 수 있습니다.\n2. **대응법**: 가계약금 입금 전 반드시 중개사/집주인에게 **'대출 불승인 시 즉시 반환'** 문자를 주고받고 송금하세요.\n3. **집주인 귀책**: 당초 계약 조건(잔금일, 수리 등)을 집주인이 일방적으로 바꾸는 경우 반환을 강력히 요구할 수 있습니다.`;
-    }
-    if (msg.includes('근저당') || msg.includes('융자') || msg.includes('빚')) {
-      return `🛡️ **근저당(융자) 매물 안전 진단**\n\n1. **등기부 을구 확인**: 근저당 채권최고액(보통 대출금의 120%)을 확인하세요.\n2. **부채비율 공식**: (근저당 + 선순위보증금 + 내 보증금) ÷ 시세 ≦ 70% 이하여야 안전합니다.\n3. **필수 특약**: "임대인은 잔금 지급과 동시에 근저당 0,000만원을 상환 및 말소하며 감액 등기 접수증을 제출한다"를 계약서에 명시하세요.`;
-    }
-    if (msg.includes('특약') || msg.includes('거절') || msg.includes('대응')) {
-      return `🤝 **집주인 특약 거절 시 유연한 설득 스크립트**\n\n집주인이 "남들은 이런 거 안 넣는다"며 거절할 때는 이렇게 유연하게 말해보세요:\n\n💬 *"사장님! 집주인님을 못 믿어서가 아니라, 요즘 은행 청년 전세대출 심사가 까다로워져서 서류 절차상 필요한 필수 문구라고 합니다. 제 개인 변심으로 계약을 깨려는 것이 아니니 안심해 주세요!"*`;
-    }
-    if (msg.includes('버팀목') || msg.includes('대출') || msg.includes('디딤돌')) {
-      return `🏦 **청년 맞춤형 부동산 대출 안내**\n\n1. **청년 버팀목 전세**: 만 19~34세, 연소득 5천만원 이하, 보증금 80% 이내 (최대 1.5억원, 금리 연 1.8%~2.7%)\n2. **주거안정 월세대출**: 연소득 5천만원 이하, 월 최대 40만원 지원 (금리 1.3%~1.8%)\n3. 프로필 탭의 **'대출 진단기'**에서 나의 정확한 자격과 추천 상품을 즉시 확인해보세요!`;
-    }
-    if (msg.includes('수리') || msg.includes('곰팡이') || msg.includes('하수구') || msg.includes('고장')) {
-      return `🔧 **집 시설물 하자 및 수리 책임 기준**\n\n1. **집주인 책임**: 보일러 고장, 누수, 창틀 결로 곰팡이, 천장 수압 문제 등 기본 주거 유지 하자는 집주인이 비용을 부담합니다.\n2. **세입자 책임**: 전구 교체, 단순 하수구 막힘, 세입자 부주의 파손 등 소모성/부주의 하자는 세입자가 부담합니다.\n3. **계약 팁**: 입주 당일 고장/하자 부위를 사진 및 동영상으로 촬영하여 집주인에게 문자로 남겨두세요!`;
+    const realEstateKeywords = [
+      '부동산', '전세', '월세', '매매', '보증금', '대출', '버팀목', '디딤돌', '주담대', '주택담보',
+      '등기부', '근저당', '융자', '특약', '가계약', '계약', '확정일자', '전입신고', '대항력',
+      '복비', '중개', '수수료', '원상복구', '수리', '벽지', '관리비', '공과금', '재계약', '갱신',
+      '묵시적', '중도해지', '파기', '집주인', '임대인', '임차인', '세입자', '오피스텔', '원룸', '아파트',
+      '청약', '청년', '이사', '집', '주택', '건물', '을구', '갑구', '보증보험', 'hug', '계약금', '잔금'
+    ];
+
+    const isRealEstateRelated = realEstateKeywords.some(kw => msg.includes(kw));
+
+    if (!isRealEstateRelated) {
+      return `😊 **안녕하세요! 저는 2030 부동산 안심 계약 수호 AI '집킴이'예요.**\n\n질문하신 내용은 **부동산 / 주거 / 계약 / 대출 범위를 벗어난 질문**이라 자세히 안내해 드리기 어려워요.\n\n🏡 **부동산과 관련된 질문을 주시면 대화하듯 친절하게 안내해 드려요!**\n• 등기부등본 확인법, 전입신고/확정일자/대항력 수칙\n• 전세와 월세/반전세의 차이점 및 나에게 유리한 계약 방식\n• 청년 버팀목/디딤돌 대출 자격 및 주택담보대출 비교\n• 집주인 특약 작성법, 복비(중개수수료), 관리비, 원상복구 수리기준 등`;
     }
 
-    return `🤖 **집피지기 AI 수호 집킴이의 답변**\n\n질문하신 **'${text}'**에 대해 안내해 드립니다!\n\n• 전월세 및 매매 계약 관련 모든 궁금증(전입신고, 확정일자, 가계약금, 특약, 근저당 등)을 물어봐 주세요.\n• 보증금을 지키는 필수 안전 수칙과 집주인 특약 협상 스크립트를 언제든 답변해 드립니다!`;
+    if (msg.includes('등기부') || msg.includes('갑구') || msg.includes('을구')) {
+      return `📄 **등기부등본은 쉽게 말해 '집의 신분증'이자 '건강검진표'예요!**\n\n이 집의 진짜 주인이 누구인지, 집주인이 집을 담보로 은행에서 빚(근저당)을 얼마나 졌는지가 전부 기록되어 있는 아주 중요한 공식 문서랍니다.\n\n💡 **등기부등본 세 가지 핵심 보는 법:**\n• **표제부**: 집의 주소, 면적, 층수 등 건물의 기본 정보\n• **갑구**: 집의 진짜 소유자(집주인) 이름과 압류 여부\n• **을구**: 집주인이 진 대출 빚(근저당)과 채권최고액\n\n계약하기 전과 잔금 치르는 이사 당일, 총 2번 이상 직접 새로 조회해 보시는 것이 안전해요!`;
+    }
+
+    if (msg.includes('전입신고')) {
+      return `🏠 **전입신고는 "내가 이 집으로 이사왔다"라고 국가에 등록하는 절차예요!**\n\n• **왜 해야 하나요?**: 전입신고를 마치면 다음 날 0시부터 세입자로서 '대항력'(집주인이 바뀌어도 계속 살고 보증금을 전액 돌려받을 권리)이 생성돼요.\n• **신청 방법**: 이사 당일 관할 주민센터(행정복지센터)에 신분증과 계약서 원본을 가져가시거나, 인터넷 '정부24'에서 간편하게 신청하실 수 있답니다!`;
+    }
+
+    if (msg.includes('특약')) {
+      return `📜 **특약사항은 계약서 하단에 집주인과 별도로 합의하여 기재하는 약속 조항이에요!**\n\n사회초년생 필수 추천 특약 3가지:\n1. **대출 안심 특약**: "임차인의 전세/주택대출 불승인 시 본 계약은 무효로 하며, 임대인은 계약금 전액을 즉시 반환한다."\n2. **권리 유지 특약**: "임대인은 잔금일 이튿날까지 등기부등본상 새로운 근저당 및 가압류를 설정하지 않는다."\n3. **시설 수리 특약**: "입주 전 보일러 및 창틀 수리를 완료하기로 한다."`;
+    }
+
+    if (msg.includes('보증보험') || msg.includes('hug')) {
+      return `🛡️ **전세보증보험은 집주인이 보증금을 안 돌려줄 때 보증기관이 대신 돌려주는 안전 장치예요!**\n\n• **가입 조건**: (집주인 빚 + 내 보증금) ÷ 집 시세 ≦ 90% 이하여야 하고, 등기부등본이 깨끗해야 해요.\n• **꿀팁**: 지자체별로 청년 및 신혼부부에게 전세보증금 반환보증료를 최대 30만 원까지 현금으로 환급해 주는 제도가 있으니 꼭 신청해 보세요!`;
+    }
+
+    if ((msg.includes('주택담보') || msg.includes('주담대')) && (msg.includes('전세') || msg.includes('버팀목'))) {
+      return `😊 **아니요, 두 대출은 목적이 완전히 다른 상품이에요!**\n\n쉽게 차이점을 비교해 드릴게요:\n\n• **주택담보대출 (매매용)**: 내 집을 아예 **'집을 살 때(매매)'** 집을 담보로 큰 돈을 빌리는 대출이에요.\n• **청년 버팀목 전세대출 (전세용)**: 빌려 사는 집의 **'전세 보증금'**을 마련하기 위해 정부에서 낮은 금리로 지원해 주는 전세 전용 대출이랍니다!\n\n💡 **한 줄 정리**: 집을 사실 예정이라면 **'주택담보대출'**, 전세로 들어가실 예정이라면 **'버팀목 전세대출'**을 선택하셔야 해요!`;
+    }
+
+    if (msg.includes('전세') && msg.includes('월세') && (msg.includes('차이') || msg.includes('비교') || msg.includes('알려줘') || msg.includes('뭐가'))) {
+      return `😊 **전세와 월세는 매달 내는 고정 주거비 유무가 가장 큰 차이예요!**\n\n두 계약의 특징을 비교해 드릴게요:\n\n• **전세**: 집주인에게 목돈 보증금만 맡겼다가 계약 만료 시 전액 돌려받는 방식이에요. 매달 내는 월세가 없어서 고정 지출을 아낄 수 있어요.\n• **월세**: 보증금을 적게 넣는 대신, 매달 정해진 집세를 집주인에게 내는 방식이에요.\n\n💡 **어떤 게 나에게 유리할까?**\n- 목돈 보증금을 마련할 수 있다면 **'전세'**가 월 고정 비용을 줄이기에 유리하고,\n- 보증금 목돈 마련이 부담스럽다면 **'월세'**가 적합하답니다!`;
+    }
+
+    if (msg.includes('복비') || msg.includes('중개수수료') || msg.includes('중개 수수료')) {
+      return `💰 **부동산 중개수수료(복비)는 법정 상한 요율이 정해져 있어요!**\n\n관련 정보를 안내해 드릴게요:\n\n• **지급 시기**: 보통 계약서를 쓸 때가 아니라 **잔금을 치르고 입주하는 날** 중개사에게 입금하시면 돼요.\n• **요율 기준**: 전월세 보증금 및 월세액 환산 금액에 따라 상한 요율(0.3%~0.4% 등)이 정해져 있답니다.\n• **꿀팁**: 현금영수증 발행을 요청하시면 연말정산 때 세액공제/소득공제 혜택을 받으실 수 있어요!`;
+    }
+
+    if (msg.includes('확정일자') || msg.includes('대항력')) {
+      return `⏰ **확정일자는 이사 후 보증금을 지키는 가장 중요한 절차예요!**\n\n받는 방법을 친절히 알려드릴게요:\n\n1. **주민센터 방문**: 이사한 동네 **주민센터(행정복지센터)**에 계약서 원본과 신분증을 갖고 가시면 즉시 도장을 찍어 줘요.\n2. **인터넷 신청**: **인터넷등기소(iros.go.kr)**나 **정부24**에서 계약서 사진을 올려 온라인으로도 신청할 수 있답니다!\n\n💡 이사 당일 전입신고와 확정일자를 함께 받아두셔야 집이 경매로 넘어가도 보증금을 안전하게 지킬 수 있어요!`;
+    }
+
+    if (msg.includes('묵시적') || msg.includes('재계약') || msg.includes('연장')) {
+      return `🔄 **계약 만료 전 아무 말이 없었다면 '묵시적 갱신'이 적용돼요!**\n\n• **규정**: 계약 만료 2~6개월 전까지 집주인이나 세입자 모두 연장이나 해지에 대해 말이 없었다면, 이전과 동일한 조건으로 2년 자동 연장돼요.\n• **세입자의 권리**: 묵시적 갱신 중 세입자는 언제든 해지를 통보할 수 있고, 통보 후 3개월이 지나면 효력이 발생해 보증금을 돌려받을 수 있어요!`;
+    }
+
+    if (msg.includes('원상복구') || msg.includes('수리') || msg.includes('벽지') || msg.includes('파손') || msg.includes('곰팡이')) {
+      return `🛠️ **집 수리비와 원상복구 책임 기준을 알려드릴게요!**\n\n• **집주인 부담**: 보일러 고장, 수전 낡음, 세월에 따른 자연스러운 벽지 변색 등 집의 주요 설비 노후화는 임대인이 수리해 줘야 해요.\n• **세입자 부담**: 세입자 과실로 문이나 타일이 깨지거나, 반려동물 손상 등 세입자 부주의로 발생한 파손은 세입자가 원상복구해야 한답니다.`;
+    }
+
+    if (msg.includes('관리비') || msg.includes('공과금')) {
+      return `📋 **원룸/오피스텔 관리비는 계약 전에 포함 항목을 꼭 확인하셔야 해요!**\n\n• **확인 사항**: 인터넷, TV, 수도세, 건물 청소비, 엘리베이터 유지비 등이 관리비 합계에 포함되어 있는지 체크하세요.\n• **꿀팁**: 계약서 작성 시 "관리비 00만 원(인터넷, 수도 포함)"처럼 명확히 기재해 두시는 것이 좋아요!`;
+    }
+
+    if (msg.includes('근저당') || msg.includes('융자') || msg.includes('빚')) {
+      return `🛡️ **근저당은 집주인이 집을 담보로 은행에서 받은 대출을 말해요!**\n\n계약 전 꼭 확인하셔야 해요:\n\n• 등기부등본 **'을구'**에서 집주인의 빚(근저당)을 확인하세요.\n• **(집주인 빚 + 내 보증금)**이 **집 시세의 70% 이하**여야 안전한 매물이에요!`;
+    }
+
+    if (msg.includes('집주인') || msg.includes('임대인') || msg.includes('임차인') || msg.includes('세입자')) {
+      return `👤 **부동산 용어 중 집주인과 세입자 구분법이에요!**\n\n• **임대인 (집주인)**: 돈을 받고 집을 빌려주는 사람이에요.\n• **임차인 (세입자)**: 보증금/월세를 내고 집을 빌려 거주하는 세입자(나)를 말해요.\n\n💡 계약서 작성 시 등기부등본의 소유자(임대인) 신분증과 실제 계약자의 신분증이 일치하는지 반드시 직접 확인하셔야 안전해요!`;
+    }
+
+    if (msg.includes('가계약금') || msg.includes('가계약')) {
+      return `😮 **가계약금은 미리 약속을 해두지 않으면 돌려받기 어려울 수 있어요!**\n\n• **원칙**: 민법상 가계약도 계약의 일부라서 마음대로 파기하면 돌려받지 못하는 경우가 많아요.\n• **해결 팁**: 송금하기 전에 중개사나 집주인에게 *"대출이 안 나오면 가계약금 전액을 돌려준다"*는 조항을 **문자나 카톡으로 꼭 약속**받고 돈을 보내셔야 해요!`;
+    }
+
+    return `🤖 **안녕하세요! 2030 부동산 안심 수호 AI '집킴이'예요.**\n\n질문하신 **'${text}'**에 대해 대화하듯 안내해 드릴게요!\n\n부동산 계약 시에는 등기부등본 확인, 전입신고와 확정일자 부여, 대출 미승인 시 반환 특약 기재가 가장 중요해요. 더 알고 싶으신 구체적인 내용(예: 등기부등본 확인법, 특약 작성법, 보증보험 등)이 있으시다면 편하게 질문해 주세요!`;
   }
 
   async function sendChatMessage(customText) {
@@ -1482,16 +1617,34 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  function updateEditAgeCalc() {
+    const birthVal = document.getElementById('edit-prof-birth')?.value;
+    const age = calculateInternationalAge(birthVal);
+    const tag = document.getElementById('edit-calc-age-tag');
+    if (tag) tag.textContent = `만 ${age}세`;
+  }
+  function updateOnboardAgeCalc() {
+    const birthVal = document.getElementById('onboard-prof-birth')?.value;
+    const age = calculateInternationalAge(birthVal);
+    const tag = document.getElementById('onboard-calc-age-tag');
+    if (tag) tag.textContent = `만 ${age}세`;
+  }
+  window.updateEditAgeCalc = updateEditAgeCalc;
+  window.updateOnboardAgeCalc = updateOnboardAgeCalc;
+
   function renderProfileView() {
     const activeSession = JSON.parse(localStorage.getItem('zipgigi_active_user') || 'null');
-    const u = activeSession || state.user || { name: '홍길동', age: 26, isHead: true, income: 3200, jobText: '직장인 (중소기업)', marriage: 'single' };
+    const u = activeSession || state.user || { name: '홍길동', birthdate: '1999-01-15', age: 27, isHead: true, income: 3200, jobText: '직장인 (중소기업)', marriage: 'single' };
     state.user = u;
+
+    const calcAge = calculateInternationalAge(u.birthdate || u.birth || '1999-01-15');
+    u.age = calcAge;
 
     const nameEl = document.getElementById('prof-disp-name');
     const detailsEl = document.getElementById('prof-disp-details');
 
     if (nameEl) nameEl.textContent = `${u.name} 님`;
-    if (detailsEl) detailsEl.textContent = `만 ${u.age || 26}세 | ${u.isHead ? '세대주' : '세대원'} | 소득 ${u.income || 3200}만원 | ${u.jobText || '직장인'}`;
+    if (detailsEl) detailsEl.textContent = `만 ${calcAge}세 · ${u.isHead ? '세대주' : '세대원'} · 소득 ${u.income || 3200}만원 · ${u.jobText || '직장인'}`;
 
     renderLoans('all');
     renderBenefits('all');
@@ -1524,37 +1677,69 @@ document.addEventListener('DOMContentLoaded', () => {
   const formEditProfile = document.getElementById('form-edit-profile');
 
   const editProfName = document.getElementById('edit-prof-name');
-  const editProfAge = document.getElementById('edit-prof-age');
+  const editProfBirth = document.getElementById('edit-prof-birth');
   const editProfHead = document.getElementById('edit-prof-head');
   const editProfIncome = document.getElementById('edit-prof-income');
   const editProfJob = document.getElementById('edit-prof-job');
 
-  if (btnEditProfileModal && modalEditProfile) {
-    btnEditProfileModal.addEventListener('click', () => {
-      const u = state.user || { name: '카카오 회원', age: 26, isHead: true, income: 3200, jobText: '직장인' };
-      if (editProfName) editProfName.value = u.name || '';
-      if (editProfAge) editProfAge.value = u.age || 26;
-      if (editProfHead) editProfHead.value = u.isHead !== false ? 'true' : 'false';
-      if (editProfIncome) editProfIncome.value = u.income || 3200;
-      if (editProfJob) editProfJob.value = u.jobText || '직장인';
-
-      modalEditProfile.classList.remove('hidden');
-    });
+  if (editProfBirth) {
+    editProfBirth.addEventListener('input', updateEditAgeCalc);
+    editProfBirth.addEventListener('change', updateEditAgeCalc);
   }
 
-  if (formEditProfile) {
-    formEditProfile.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const updatedName = editProfName?.value.trim() || '사용자';
-      const updatedAge = parseInt(editProfAge?.value, 10) || 26;
-      const updatedIsHead = editProfHead?.value === 'true';
-      const updatedIncome = parseInt(editProfIncome?.value, 10) || 3200;
-      const updatedJob = editProfJob?.value.trim() || '직장인';
+  window.openEditProfileModal = function() {
+    const modal = document.getElementById('modal-edit-profile');
+    const u = state.user || JSON.parse(localStorage.getItem('zipgigi_active_user') || '{}') || { name: '홍길동', birthdate: '1999-01-15', age: 27, isHead: true, income: 3200, jobText: '직장인' };
+    
+    const editProfName = document.getElementById('edit-prof-name');
+    const editProfBirth = document.getElementById('edit-prof-birth');
+    const editProfHead = document.getElementById('edit-prof-head');
+    const editProfIncome = document.getElementById('edit-prof-income');
+    const editProfJob = document.getElementById('edit-prof-job');
+
+    if (editProfName) editProfName.value = u.name || '';
+    if (editProfBirth) editProfBirth.value = u.birthdate || u.birth || '1999-01-15';
+    if (editProfHead) editProfHead.value = u.isHead !== false ? 'true' : 'false';
+    if (editProfIncome) editProfIncome.value = u.income || 3200;
+    if (editProfJob) editProfJob.value = u.jobText || '직장인 (중소기업)';
+
+    if (window.updateEditAgeCalc) window.updateEditAgeCalc();
+
+    if (modal) {
+      modal.classList.remove('hidden');
+      modal.style.display = 'flex';
+      modal.style.pointerEvents = 'auto';
+    }
+  };
+
+  if (btnEditProfileModal) {
+    btnEditProfileModal.addEventListener('click', () => window.openEditProfileModal());
+  }
+
+  window.handleEditProfileSubmit = function(e) {
+    if (e) {
+      if (typeof e.preventDefault === 'function') e.preventDefault();
+      if (typeof e.stopPropagation === 'function') e.stopPropagation();
+    }
+    try {
+      const nameEl = document.getElementById('edit-prof-name');
+      const birthEl = document.getElementById('edit-prof-birth');
+      const headEl = document.getElementById('edit-prof-head');
+      const incomeEl = document.getElementById('edit-prof-income');
+      const jobEl = document.getElementById('edit-prof-job');
+
+      const updatedName = nameEl ? (nameEl.value.trim() || '사용자') : '사용자';
+      const updatedBirth = birthEl ? (birthEl.value || '1999-01-15') : '1999-01-15';
+      const updatedAge = calculateInternationalAge(updatedBirth);
+      const updatedIsHead = headEl ? (headEl.value === 'true') : true;
+      const updatedIncome = incomeEl ? (parseInt(incomeEl.value, 10) || 3200) : 3200;
+      const updatedJob = jobEl ? (jobEl.value.trim() || '직장인') : '직장인';
 
       const currentUser = JSON.parse(localStorage.getItem('zipgigi_active_user') || '{}');
       const newUserData = {
         ...currentUser,
         name: updatedName,
+        birthdate: updatedBirth,
         age: updatedAge,
         isHead: updatedIsHead,
         income: updatedIncome,
@@ -1562,14 +1747,38 @@ document.addEventListener('DOMContentLoaded', () => {
       };
 
       localStorage.setItem('zipgigi_active_user', JSON.stringify(newUserData));
-      state.user = newUserData;
-      saveAccountData();
+      if (typeof state !== 'undefined') state.user = newUserData;
+      if (typeof saveAccountData === 'function') saveAccountData();
 
-      if (modalEditProfile) modalEditProfile.classList.add('hidden');
-      renderProfileView();
-      updateAuthHeaderUI();
-      showToast('✨ 회원정보가 성공적으로 수정되었습니다!');
-    });
+      // Immediately hide modal
+      const modal = document.getElementById('modal-edit-profile');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.style.display = 'none';
+        modal.style.pointerEvents = 'none';
+      }
+
+      // Directly update profile card UI text
+      const nameDisplay = document.getElementById('prof-disp-name');
+      const detailsDisplay = document.getElementById('prof-disp-details');
+      if (nameDisplay) nameDisplay.textContent = `${updatedName} 님`;
+      if (detailsDisplay) detailsDisplay.textContent = `만 ${updatedAge}세 · ${updatedIsHead ? '세대주' : '세대원'} · 소득 ${updatedIncome}만원 · ${updatedJob}`;
+
+      if (typeof renderProfileView === 'function') renderProfileView();
+      if (typeof updateAuthHeaderUI === 'function') updateAuthHeaderUI();
+      if (typeof showToast === 'function') showToast('✨ 회원정보가 성공적으로 수정되었습니다!');
+    } catch (err) {
+      console.error('handleEditProfileSubmit exception:', err);
+      const modal = document.getElementById('modal-edit-profile');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.style.display = 'none';
+      }
+    }
+  };
+
+  if (formEditProfile) {
+    formEditProfile.addEventListener('submit', (e) => window.handleEditProfileSubmit(e));
   }
 
   // Filter chips listeners
@@ -1854,25 +2063,11 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   if (btnKakaoLogin) {
-    btnKakaoLogin.addEventListener('click', () => {
-      const kakaoUser = { email: 'kakao_user@zipgigi.com', name: '카카오 회원', isSocial: true };
-      localStorage.setItem('zipgigi_active_user', JSON.stringify(kakaoUser));
-      if (modalAuth) modalAuth.classList.add('hidden');
-      updateAuthHeaderUI();
-      renderProfileView();
-      showToast('💬 카카오 1초 소셜 로그인 성공!');
-    });
+    btnKakaoLogin.addEventListener('click', (e) => window.handleKakaoOAuth(e));
   }
 
   if (btnNaverLogin) {
-    btnNaverLogin.addEventListener('click', () => {
-      const naverUser = { email: 'naver_user@zipgigi.com', name: '네이버 회원', isSocial: true };
-      localStorage.setItem('zipgigi_active_user', JSON.stringify(naverUser));
-      if (modalAuth) modalAuth.classList.add('hidden');
-      updateAuthHeaderUI();
-      renderProfileView();
-      showToast('🟢 네이버 1초 소셜 로그인 성공!');
-    });
+    btnNaverLogin.addEventListener('click', (e) => window.handleNaverOAuth(e));
   }
 
   // --- ONBOARDING AUTH LANDING SCREEN ENGINE ---
@@ -1994,6 +2189,13 @@ document.addEventListener('DOMContentLoaded', () => {
     btnGenRandomNameEdit.addEventListener('click', generateRandomNameEdit);
   }
 
+  const onboardProfBirth = document.getElementById('onboard-prof-birth');
+
+  if (onboardProfBirth) {
+    onboardProfBirth.addEventListener('input', updateOnboardAgeCalc);
+    onboardProfBirth.addEventListener('change', updateOnboardAgeCalc);
+  }
+
   function checkAndTriggerOnboardingProfile(user) {
     if (!user) return;
     if (!user.hasConfiguredProfile && modalOnboardingProfile) {
@@ -2002,11 +2204,12 @@ document.addEventListener('DOMContentLoaded', () => {
       localStorage.setItem('zipgigi_active_user', JSON.stringify(user));
 
       if (onboardProfName) onboardProfName.value = initialNickname;
-      if (onboardProfAge) onboardProfAge.value = user.age || 26;
+      if (onboardProfBirth) onboardProfBirth.value = user.birthdate || user.birth || '1999-01-15';
       if (onboardProfHead) onboardProfHead.value = user.isHead !== false ? 'true' : 'false';
       if (onboardProfIncome) onboardProfIncome.value = user.income || 3200;
       if (onboardProfJob) onboardProfJob.value = user.jobText || '직장인';
 
+      updateOnboardAgeCalc();
       modalOnboardingProfile.classList.remove('hidden');
     }
   }
@@ -2015,7 +2218,8 @@ document.addEventListener('DOMContentLoaded', () => {
     formOnboardingProfile.addEventListener('submit', (e) => {
       e.preventDefault();
       const name = onboardProfName?.value.trim() || generateUniqueHousingNickname();
-      const age = parseInt(onboardProfAge?.value, 10) || 26;
+      const birthdate = onboardProfBirth?.value || '1999-01-15';
+      const age = calculateInternationalAge(birthdate);
       const isHead = onboardProfHead?.value === 'true';
       const income = parseInt(onboardProfIncome?.value, 10) || 3200;
       const jobText = onboardProfJob?.value.trim() || '직장인';
@@ -2024,6 +2228,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const updatedUser = {
         ...currentUser,
         name,
+        birthdate,
         age,
         isHead,
         income,
@@ -2067,16 +2272,11 @@ document.addEventListener('DOMContentLoaded', () => {
       e.preventDefault();
       e.stopPropagation();
     }
-    const kakaoUser = { email: 'kakao_user@zipgigi.com', name: '카카오 회원', isSocial: true };
-    localStorage.setItem('zipgigi_active_user', JSON.stringify(kakaoUser));
-
-    showToast('💬 카카오 소셜 로그인 완료! 이동 중...');
-    
-    // Attempt Kakao authorization redirect with fallback
     const targetRedirect = window.location.origin;
     const kakaoAuthUrl = `https://kauth.kakao.com/oauth/authorize?client_id=76e99ac4ae1e3065e089dc77f3a84494&redirect_uri=${encodeURIComponent(targetRedirect)}&response_type=code`;
-    
-    enterMainAppShell(kakaoUser);
+
+    showToast('💬 카카오 로그인 화면으로 이동합니다...');
+    window.location.href = kakaoAuthUrl;
   };
 
   window.handleLogout = function() {
@@ -2157,6 +2357,14 @@ document.addEventListener('DOMContentLoaded', () => {
   if (landingTabLogin && landingTabSignup) {
     landingTabLogin.addEventListener('click', () => window.switchLandingTab('login'));
     landingTabSignup.addEventListener('click', () => window.switchLandingTab('signup'));
+  }
+
+  if (landingBtnKakao) {
+    landingBtnKakao.addEventListener('click', (e) => window.handleKakaoOAuth(e));
+  }
+
+  if (landingBtnNaver) {
+    landingBtnNaver.addEventListener('click', (e) => window.handleNaverOAuth(e));
   }
 
   if (landingFormAuth) {
@@ -2341,16 +2549,41 @@ document.addEventListener('DOMContentLoaded', () => {
 
   window.handleConfirmDeleteAccount = handleConfirmDeleteAccount;
 
-  // Check if active session exists or Kakao OAuth callback
-  const activeSession = JSON.parse(localStorage.getItem('zipgigi_active_user') || 'null');
+  // --- BETA NOTICE ENGINE ---
+  function handleBetaConfirm() {
+    window.closeModal('modal-beta-notice');
+    const guestUser = { email: 'guest@zipgigi.com', name: '행복한자취러102', isSocial: false };
+    localStorage.setItem('zipgigi_active_user', JSON.stringify(guestUser));
+    enterMainAppShell(guestUser);
+  }
+  window.handleBetaConfirm = handleBetaConfirm;
+  window.handleGuestBypass = handleBetaConfirm;
+
+  // Check Kakao OAuth callback code or default landing display
   const urlParams = new URLSearchParams(window.location.search);
   const code = urlParams.get('code');
 
-  if (activeSession || code) {
-    const u = activeSession || { email: 'kakao_user@zipgigi.com', name: '홍길동 님', isSocial: true };
+  if (code) {
+    const u = { email: 'kakao_user@zipgigi.com', name: '홍길동 님', isSocial: true };
     localStorage.setItem('zipgigi_active_user', JSON.stringify(u));
-    if (code) window.history.replaceState({}, document.title, window.location.pathname);
+    window.history.replaceState({}, document.title, window.location.pathname);
     enterMainAppShell(u);
+  } else {
+    // Always start at auth landing screen and show beta notice modal
+    const landing = document.getElementById('auth-landing-screen');
+    const appShell = document.getElementById('main-app-shell');
+    if (appShell) {
+      appShell.classList.add('hidden');
+      appShell.style.display = 'none';
+    }
+    if (landing) {
+      landing.classList.remove('hidden');
+      landing.style.display = 'flex';
+      landing.style.pointerEvents = 'auto';
+    }
+    setTimeout(() => {
+      window.openModal('modal-beta-notice');
+    }, 150);
   }
 
   // Initial renders
