@@ -779,48 +779,48 @@
           </button>
         </nav>
 
-        <!-- Floating AI Chatbot Widget (Bottom-Left Floating Persistent Container Across All Tabs) -->
+        <!-- Floating AI Chatbot Trigger (Bottom-Right Persistent Across All Tabs) -->
         <div class="floating-chat-widget" id="floating-chat-widget">
-          <!-- Floating Chat Window Popover -->
-          <div class="floating-chat-box hidden" id="floating-chat-box">
-            <div class="floating-chat-header">
-              <div class="floating-chat-title">
-                <img src="assets/bot_character.png" onerror="this.onerror=null; this.src='assets/bot_avatar.svg';" class="floating-bot-avatar" alt="AI">
-                <div>
-                  <h4 class="floating-chat-name">AI 집킴이 💬</h4>
-                  <p class="floating-chat-sub">2030 부동산 안심 수호 챗봇</p>
-                </div>
-              </div>
-              <button type="button" class="btn-close-floating-chat" onclick="window.toggleFloatingChat(false)" aria-label="닫기">
-                <i data-lucide="x"></i>
-              </button>
-            </div>
-
-            <div class="quick-prompts floating-quick-prompts">
-              <button type="button" class="btn-prompt-chip" onclick="window.sendChatPrompt && window.sendChatPrompt(this.textContent.trim())">대출 미승인 시 계약금 반환 특약 거절 대응법</button>
-              <button type="button" class="btn-prompt-chip" onclick="window.sendChatPrompt && window.sendChatPrompt(this.textContent.trim())">집주인이 잔금날 대출 금지 특약 거절하면?</button>
-              <button type="button" class="btn-prompt-chip" onclick="window.sendChatPrompt && window.sendChatPrompt(this.textContent.trim())">전입신고와 확정일자 대항력 시점</button>
-            </div>
-
-            <div class="chat-messages floating-chat-messages" id="chat-messages-box">
-              <div class="message bot">
-                <img src="assets/bot_character.png" onerror="this.onerror=null; this.src='assets/bot_avatar.svg';" class="bot-avatar-img" alt="AI 캐릭터">
-                <div class="message-bubble">안녕하세요! 집피지기의 부동산 수호 AI 챗봇 <strong>집킴이</strong>입니다! 어떤 내용이 궁금하신가요? 🏠</div>
-              </div>
-            </div>
-
-            <div class="chat-input-bar floating-chat-input-bar">
-              <input type="text" id="chat-input" placeholder="질문하기 (예: 등기부등본 보는법)" onkeydown="if(event.key==='Enter'){event.preventDefault();if(window.sendChatMessage)window.sendChatMessage();}">
-              <button type="button" id="btn-send-chat" class="btn-send-circle" onclick="if(window.sendChatMessage)window.sendChatMessage()" aria-label="전송"><i data-lucide="send"></i></button>
-            </div>
-          </div>
-
-          <!-- Bottom-Left Floating Trigger Pill Button -->
+          <!-- Floating Trigger Pill Button -->
           <button type="button" class="floating-chat-trigger" id="floating-chat-trigger" onclick="window.toggleFloatingChat()" title="AI 집킴이 챗봇 열기">
             <img src="assets/bot_character.png" onerror="this.onerror=null; this.src='assets/bot_avatar.svg';" class="trigger-bot-avatar" alt="AI">
             <span class="trigger-bot-label">AI 집킴이</span>
             <span class="trigger-online-pulse"></span>
           </button>
+        </div>
+
+        <!-- Full-Screen AI Chatbot View (Covers entire app frame when opened) -->
+        <div class="floating-chat-box hidden" id="floating-chat-box">
+          <div class="floating-chat-header">
+            <div class="floating-chat-title">
+              <img src="assets/bot_character.png" onerror="this.onerror=null; this.src='assets/bot_avatar.svg';" class="floating-bot-avatar" alt="AI">
+              <div>
+                <h4 class="floating-chat-name">AI 집킴이 💬</h4>
+                <p class="floating-chat-sub">2030 부동산 안심 수호 챗봇</p>
+              </div>
+            </div>
+            <button type="button" class="btn-close-floating-chat" onclick="window.toggleFloatingChat(false)" aria-label="닫기">
+              <i data-lucide="x"></i>
+            </button>
+          </div>
+
+          <div class="quick-prompts floating-quick-prompts">
+            <button type="button" class="btn-prompt-chip" onclick="window.sendChatPrompt && window.sendChatPrompt(this.textContent.trim())">대출 미승인 시 계약금 반환 특약 거절 대응법</button>
+            <button type="button" class="btn-prompt-chip" onclick="window.sendChatPrompt && window.sendChatPrompt(this.textContent.trim())">집주인이 잔금날 대출 금지 특약 거절하면?</button>
+            <button type="button" class="btn-prompt-chip" onclick="window.sendChatPrompt && window.sendChatPrompt(this.textContent.trim())">전입신고와 확정일자 대항력 시점</button>
+          </div>
+
+          <div class="chat-messages floating-chat-messages" id="chat-messages-box">
+            <div class="message bot">
+              <img src="assets/bot_character.png" onerror="this.onerror=null; this.src='assets/bot_avatar.svg';" class="bot-avatar-img" alt="AI 캐릭터">
+              <div class="message-bubble">안녕하세요! 집피지기의 부동산 수호 AI 챗봇 <strong>집킴이</strong>입니다! 어떤 내용이 궁금하신가요? 🏠</div>
+            </div>
+          </div>
+
+          <div class="chat-input-bar floating-chat-input-bar">
+            <input type="text" id="chat-input" placeholder="질문하기 (예: 등기부등본 보는법)" onkeydown="if(event.key==='Enter'){event.preventDefault();if(window.sendChatMessage)window.sendChatMessage();}">
+            <button type="button" id="btn-send-chat" class="btn-send-circle" onclick="if(window.sendChatMessage)window.sendChatMessage()" aria-label="전송"><i data-lucide="send"></i></button>
+          </div>
         </div>
 
       </div> <!-- END MAIN APP SHELL -->
